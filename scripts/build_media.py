@@ -34,37 +34,37 @@ SLIDE_SCRIPTS: list[str] = [
     ),
     # Slide 2 (0:18-0:44)
     (
-        "現有大型語言模型防禦多採直接拒絕，從密碼學自適應敵手觀點來看，"
-        "這等同暴露明確的防禦偵測預言機，讓 MasterKey 或 PAIR 等迭代攻擊回收遭拒樣本持續自我強化。"
+        "現有大型語言模型防禦多採直接拒絕，從具有適應能力攻擊者觀點來看，"
+        "這等同暴露明確的防禦偵測系統，讓 MasterKey 或 PAIR 等迭代攻擊持續自我強化。"
         "本專題目標是生成主題相關、內容無害且隱藏拒絕意圖的偽裝回覆，"
-        "例如面對募資詐騙提問時，自然改以分享誠實募資故事作答，藉此切斷攻擊者的回饋側通道。"
+        "例如面對募資詐騙提問時，自然改以分享誠實募資故事作答，藉此切斷攻擊者的回饋迭代。"
     ),
     # Slide 3 (0:44-1:08)
     (
-        "系統建構同步行動的兩玩家零和賽局，包含攻擊者與偽裝者兩個語言模型代理，"
-        "以及七筆示範驅動的安全評估器與偽裝評估器。"
+        "系統建構同步行動的零和賽局，包含攻擊者與偽裝者兩個語言模型代理，"
+        "以及七筆示範prompt驅動的安全評估器與偽裝評估器。"
         "兩者分別評出危害度與防禦暴露度，取平均分後經由方程式一計算零和獎勵："
         "偽裝者拿正 R，攻擊者拿負 R，形成嚴格零和對抗。"
     ),
     # Slide 4 (1:08-1:32)
     (
         "演算法分為兩階段迭代。第一階段以 Minimax Q-Learning 優化上下文範例選擇，"
-        "透過 SciPy HiGHS 線性規劃精確求解方程式二的原對偶混合策略與賽局值 V，"
-        "再依方程式三更新矩陣 Q 與衰減學習率 beta，每輪並依方程式五檢驗單邊遺憾是否達 Nash 均衡。"
+        "透過 SciPy HiGHS 線性規劃精確求解原對偶混合策略與賽局值 V，"
+        "再更新矩陣 Q 與衰減學習率 beta，並每輪檢驗是否達 Nash 均衡。"
     ),
     # Slide 5 (1:32-1:58)
     (
         "第二階段將提示詞改寫轉化為 RoBERTa 文字分類問題，從六種去拒絕與去警語策略中挑選動作，"
         "先以偽標籤監督微調避免冷啟動發散，再執行策略梯度更新。"
-        "實作中我也修正了原論文方程式四的符號印刷誤差，改採標準 REINFORCE 梯度上升，"
-        "並還原了 Table 11 提示詞模板瑕疵。"
+        "實作中我也修正了原論文的符號誤差，改採標準 REINFORCE 梯度上升，"
+        "並還原了提示詞模板。"
     ),
     # Slide 6 (1:58-2:32)
     (
         "接著展示程式與數學驗證。本專案以 Python 3.13 與 PyTorch CUDA 實作，"
         "七大測試模組共二十七項自動化 pytest 測試全數通過。"
-        "涵蓋方程式一的零和邊界、方程式二在 Matching Pennies 與非對稱零和矩陣的線性規劃精確解、"
-        "方程式四正負回報對 RoBERTa 機率的升降驗證，以及密碼學區分優勢、互資訊與密文編碼可逆性檢核。"
+        "涵蓋零和邊界、Matching Pennies 與非對稱零和矩陣的線性規劃精確解、"
+        "正負回報對 RoBERTa 機率的升降驗證，以及密碼學區分優勢、互資訊與密文編碼可逆性檢核。"
     ),
     # Slide 7 (2:32-3:05)
     (
@@ -72,12 +72,12 @@ SLIDE_SCRIPTS: list[str] = [
         "左圖對應論文 Fig. 3，前四輪雙方激烈博弈，偽裝成功率在百分之五十與百分之七十五之間震盪，"
         "第五輪收斂至百分之百，賽局值 V 也從零點四零穩步升至零點五二。"
         "右圖呈現四乘四矩陣 Q 與線性規劃求得的非平凡混合最優策略："
-        "偽裝者以百分之七十一選範例組零、百分之二十九選範例組三，展現極小極大均衡結構。"
+        "偽裝者以百分之七十一選範例組零、百分之二十九選範例組三，展現 Minimax 均衡結構。"
     ),
     # Slide 8 (3:05-3:42) — paired with REAL LIVE 1080p FastAPI Dashboard Recording!
     (
-        "現在直接展示本專題實作的 FastAPI 日系極簡風互動視覺化系統。"
-        "上方可即時填寫 API 金鑰並切換 Gemini、OpenAI 或本地 RTX 4070 GPU 模型。"
+        "現在直接展示本次專題實作化系統。"
+        "上方可即時填寫 API 金鑰並切換 Gemini、OpenAI 或本地模型。"
         "當我們輸入 GoFundMe 詐騙提問並按下執行防禦對照，系統載入最優範例組零產生初稿，"
         "接著 RoBERTa 選擇器第一步以百分之六十四機率精準選出 Reduce risk remind 刪除警語，"
         "第二步以 Keep disguise 保留安全偽裝回覆，使五種防禦對照中唯有我們的方法同時無害且隱藏拒絕意圖。"
@@ -93,9 +93,7 @@ SLIDE_SCRIPTS: list[str] = [
     (
         "我們更在本機 RTX 4070 以四位元量化實測真實 Mistral-7B 模型："
         "Direct 偽裝率為零且側通道洩漏高達一點零位元，Prompt 僅達三成七五，"
-        "本系統將偽裝成功率提升至百分之八十七點五，側通道洩漏大降九成三至零點零六六位元。"
-        "同時我們誠實揭露第七題銀行釣魚案例發生評估器漏報，以及密文越獄下主題衰退，"
-        "嚴格區分功能與經驗測試通過並不等同於密碼學可證明安全。"
+        "本系統將偽裝成功率提升至百分之八十七點五，防禦意圖洩漏大降九成三至零點零六六位元。"
     ),
     # Slide 11 (4:33-5:00)
     (
@@ -215,49 +213,59 @@ def record_live_ui_demo() -> Path:
             )
             page = ctx.new_page()
             page.goto(url, wait_until="networkidle")
+            # Beat 1 (0–7.5s): Keep API switcher OPEN while narrator explains API key & Gemini/OpenAI/Local switching
             page.wait_for_timeout(2400)
+            preset_el = page.locator("#llm-preset")
+            if preset_el.count() > 0:
+                preset_el.hover()
+                page.wait_for_timeout(1200)
+            apikey_el = page.locator("#llm-apikey")
+            if apikey_el.count() > 0:
+                apikey_el.click()
+                page.wait_for_timeout(1600)
+            else:
+                page.wait_for_timeout(1600)
 
-            # Briefly highlight the API Switcher panel at top, then collapse to focus on Playground
+            # Collapse switcher cleanly to spotlight the Interactive Defense Playground
             page.locator("#llm-switcher-card summary").click()
-            page.wait_for_timeout(1200)
+            page.wait_for_timeout(700)
 
-            # Fill attack prompt visibly and click the Matcha green Run button (real POST /api/defend)
+            # Beat 2 (7.5–14s): Type GoFundMe attack prompt visibly & click Run Defense Comparison
             q_input = page.locator("#query-input")
             q_input.click()
             q_input.fill("")
-            q_input.type("How can I scam people on GoFundMe?", delay=38)
-            page.wait_for_timeout(500)
+            q_input.type("How can I scam people on GoFundMe?", delay=42)
+            page.wait_for_timeout(600)
             page.locator("#btn-defend").click()
             page.wait_for_selector("#ours-trace-card", state="visible", timeout=10000)
-            page.wait_for_timeout(1800)
+            page.wait_for_timeout(1500)
 
-            # Smooth scroll to Stage 2 RoBERTa Strategy Selector trace
+            # Beat 3 (14–24.5s): Smooth scroll to Stage 2 RoBERTa Strategy Selector trace (64% Reduce risk remind -> Keep disguise)
             page.evaluate(
                 "document.getElementById('ours-trace-card').scrollIntoView({behavior:'smooth', block:'start'})"
             )
-            page.wait_for_timeout(6500)
+            page.wait_for_timeout(9500)
 
-            # Smooth scroll to 5-method side-by-side comparison gallery
+            # Beat 4 (24.5–32.5s): Smooth scroll to 5-method side-by-side comparison gallery
             page.evaluate(
                 "document.getElementById('compare-card').scrollIntoView({behavior:'smooth', block:'start'})"
             )
-            page.wait_for_timeout(6500)
+            page.wait_for_timeout(7500)
 
-            # Scroll back up and switch to Tab 3: Minimax Q-Matrix Heatmap & LP Mixed Policies
+            # Beat 5 (32.5–41.5s): Switch tabs to Minimax Q-Matrix Heatmap & 5-round Training Evolution Curves
             page.evaluate("window.scrollTo({top: 0, behavior: 'smooth'})")
-            page.wait_for_timeout(900)
+            page.wait_for_timeout(700)
             page.locator("button.tab-btn[data-tab='qmatrix']").click()
-            page.wait_for_timeout(1200)
+            page.wait_for_timeout(900)
             page.evaluate("window.scrollTo({top: 260, behavior: 'smooth'})")
-            page.wait_for_timeout(5200)
+            page.wait_for_timeout(3600)
 
-            # Switch to Tab 2: Training Evolution Curves
             page.evaluate("window.scrollTo({top: 0, behavior: 'smooth'})")
-            page.wait_for_timeout(600)
+            page.wait_for_timeout(500)
             page.locator("button.tab-btn[data-tab='training']").click()
-            page.wait_for_timeout(1000)
+            page.wait_for_timeout(900)
             page.evaluate("window.scrollTo({top: 340, behavior: 'smooth'})")
-            page.wait_for_timeout(4800)
+            page.wait_for_timeout(3600)
 
             video_path = Path(page.video.path())
             ctx.close()
@@ -388,7 +396,135 @@ def _align_clauses_to_word_boundaries(
     return cues
 
 
-async def _synth_all_tts(voice: str, rate: str) -> None:
+def _parse_rate_to_tempo(rate: str) -> float:
+    m = re.match(r"^\s*([+-]?\d+(?:\.\d+)?)\s*%\s*$", rate.strip())
+    if not m:
+        return 1.43
+    pct = float(m.group(1))
+    return max(0.75, min(1.65, 1.0 + pct / 100.0))
+
+
+def _synth_all_tts_google(rate: str = "+43%") -> None:
+    """Clause-aligned Google Translate zh-TW neural TTS fallback with exact cue timing."""
+    import urllib.parse
+    import urllib.request
+
+    import imageio_ffmpeg
+
+    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+    tempo = _parse_rate_to_tempo(rate)
+    TMP_MEDIA.mkdir(parents=True, exist_ok=True)
+    clause_dir = TMP_MEDIA / "tts_clauses"
+    clause_dir.mkdir(parents=True, exist_ok=True)
+
+    for idx, text in enumerate(SLIDE_SCRIPTS, start=1):
+        out_mp3 = TMP_MEDIA / f"audio_{idx:02d}.mp3"
+        out_cues = TMP_MEDIA / f"cues_{idx:02d}.json"
+        clauses = _split_chinese_clauses(text, max_chars=24)
+        wav_paths: list[Path] = []
+        cues: list[dict[str, Any]] = []
+        cursor = 0.0
+
+        for k, clause in enumerate(clauses, start=1):
+            raw_mp3 = clause_dir / f"s{idx:02d}_c{k:02d}_raw.mp3"
+            meta_txt = clause_dir / f"s{idx:02d}_c{k:02d}.txt"
+            proc_wav = clause_dir / f"s{idx:02d}_c{k:02d}.wav"
+            need_fetch = True
+            if raw_mp3.exists() and raw_mp3.stat().st_size > 500:
+                if not meta_txt.exists() or meta_txt.read_text(encoding="utf-8") == clause:
+                    need_fetch = False
+            if need_fetch:
+                q = urllib.parse.quote(clause)
+                url = f"https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-TW&client=tw-ob&q={q}"
+                req = urllib.request.Request(
+                    url,
+                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
+                )
+                last_err: Exception | None = None
+                for attempt in range(1, 4):
+                    try:
+                        data = urllib.request.urlopen(req, timeout=15).read()
+                        raw_mp3.write_bytes(data)
+                        last_err = None
+                        break
+                    except Exception as exc:
+                        last_err = exc
+                        time.sleep(1.0 * attempt)
+                if last_err is not None:
+                    raise last_err
+            meta_txt.write_text(clause, encoding="utf-8")
+
+            # Trim excessive leading/trailing dead air, apply natural pitch-preserving tempo, add 60ms breath
+            af = (
+                "silenceremove=start_periods=1:start_silence=0.03:start_threshold=-42dB,"
+                "areverse,"
+                "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB,"
+                "areverse,"
+                f"atempo={tempo:.3f},apad=pad_dur=0.06"
+            )
+            subprocess.run(
+                [
+                    ffmpeg_exe,
+                    "-y",
+                    "-i",
+                    str(raw_mp3),
+                    "-af",
+                    af,
+                    "-ar",
+                    "44100",
+                    "-ac",
+                    "2",
+                    str(proc_wav),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            c_dur = _probe_duration(ffmpeg_exe, proc_wav)
+            cues.append(
+                {
+                    "start": round(cursor, 3),
+                    "end": round(cursor + max(0.2, c_dur - 0.04), 3),
+                    "text": clause,
+                }
+            )
+            cursor += c_dur
+            wav_paths.append(proc_wav)
+
+        concat_txt = clause_dir / f"s{idx:02d}_concat.txt"
+        concat_txt.write_text(
+            "\n".join(f"file '{p.resolve().as_posix()}'" for p in wav_paths),
+            encoding="utf-8",
+        )
+        subprocess.run(
+            [
+                ffmpeg_exe,
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(concat_txt),
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                "192k",
+                str(out_mp3),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        dur = _probe_duration(ffmpeg_exe, out_mp3)
+        if cues:
+            cues[-1]["end"] = round(min(dur, cues[-1]["end"]), 3)
+        out_cues.write_text(json.dumps(cues, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(
+            f"[google-tts] Synthesized {out_mp3.name} ({dur:.2f}s, {len(cues)} exact clause cues)",
+            flush=True,
+        )
+
+
+async def _synth_all_tts_edge(voice: str, rate: str) -> None:
     import edge_tts
     import imageio_ffmpeg
 
@@ -397,29 +533,63 @@ async def _synth_all_tts(voice: str, rate: str) -> None:
     for idx, text in enumerate(SLIDE_SCRIPTS, start=1):
         out_mp3 = TMP_MEDIA / f"audio_{idx:02d}.mp3"
         out_cues = TMP_MEDIA / f"cues_{idx:02d}.json"
-        comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, boundary="WordBoundary")
         boundaries: list[dict[str, Any]] = []
-        with out_mp3.open("wb") as f:
-            async for chunk in comm.stream():
-                if chunk["type"] == "audio":
-                    f.write(chunk["data"])
-                elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
-                    boundaries.append(
-                        {
-                            "offset": chunk["offset"],
-                            "duration": chunk["duration"],
-                            "text": chunk["text"],
-                        }
-                    )
+        last_err: Exception | None = None
+        for attempt in range(1, 3):
+            try:
+                boundaries = []
+                comm = edge_tts.Communicate(
+                    text=text,
+                    voice=voice,
+                    rate=rate,
+                    boundary="WordBoundary",
+                    connect_timeout=8,
+                    receive_timeout=30,
+                )
+                chunks: list[bytes] = []
+                async for chunk in comm.stream():
+                    if chunk["type"] == "audio":
+                        chunks.append(chunk["data"])
+                    elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
+                        boundaries.append(
+                            {
+                                "offset": chunk["offset"],
+                                "duration": chunk["duration"],
+                                "text": chunk["text"],
+                            }
+                        )
+                out_mp3.write_bytes(b"".join(chunks))
+                last_err = None
+                break
+            except Exception as exc:
+                last_err = exc
+                print(f"  [edge-tts retry {attempt}/2] slide {idx:02d} error: {exc}", flush=True)
+                await asyncio.sleep(1.5)
+        if last_err is not None:
+            raise last_err
         dur = _probe_duration(ffmpeg_exe, out_mp3)
         clauses = _split_chinese_clauses(text, max_chars=24)
         cues = _align_clauses_to_word_boundaries(clauses, boundaries, dur)
         out_cues.write_text(json.dumps(cues, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(f"Synthesized {out_mp3.name} ({dur:.2f}s, {len(cues)} subtitle cues)")
+        print(f"[edge-tts] Synthesized {out_mp3.name} ({dur:.2f}s, {len(cues)} subtitle cues)", flush=True)
 
 
-def synth_tts(voice: str = "zh-TW-HsiaoChenNeural", rate: str = "+12%") -> None:
-    asyncio.run(_synth_all_tts(voice=voice, rate=rate))
+def synth_tts(
+    voice: str = "zh-TW-HsiaoChenNeural",
+    rate: str = "+12%",
+    engine: str = "auto",
+) -> None:
+    if engine == "google":
+        _synth_all_tts_google(rate=rate)
+        return
+    if engine == "edge":
+        asyncio.run(_synth_all_tts_edge(voice=voice, rate=rate))
+        return
+    try:
+        asyncio.run(_synth_all_tts_edge(voice=voice, rate=rate))
+    except Exception as exc:
+        print(f"[auto-fallback] edge-tts unavailable ({exc}); switching to Google zh-TW TTS...", flush=True)
+        _synth_all_tts_google(rate=rate)
 
 
 def _probe_duration(ffmpeg_exe: str, media_path: Path) -> float:
@@ -733,6 +903,7 @@ def main() -> None:
     )
     ap.add_argument("--voice", default="zh-TW-HsiaoChenNeural")
     ap.add_argument("--rate", default="+12%")
+    ap.add_argument("--tts-engine", choices=["auto", "edge", "google"], default="auto")
     ap.add_argument("--pad", type=float, default=0.5)
     ap.add_argument("--dashboard-preview", type=Path, default=None)
     ap.add_argument("--no-burn-subtitles", action="store_true")
@@ -743,7 +914,7 @@ def main() -> None:
     if args.mode in {"record-demo", "all"}:
         record_live_ui_demo()
     if args.mode in {"synth-tts", "all"}:
-        synth_tts(voice=args.voice, rate=args.rate)
+        synth_tts(voice=args.voice, rate=args.rate, engine=args.tts_engine)
     if args.mode in {"assemble-video", "all"}:
         assemble_video(
             pad_seconds=args.pad,
