@@ -1,0 +1,40 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.pytest_tmp/
+.edge_tmp/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets, API keys & local credentials (NEVER commit!)
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*api_key*
+
+# Copyrighted third-party IEEE PDF (do not redistribute on public GitHub)
+Disguise_While_Defense_Avoid_Refusal_Responses_in_LLMs_Defense_via_a_Multi-Agent_AttackerDisguiser_Game.pdf
+
+# Large binary weights / temporary media intermediates
+# (Keep the tiny 830 KB mock_demo tiny_roberta weights so `serve --checkpoint-dir outputs/mock_demo` works out of the box)
+outputs/*/disguiser_selector/*.safetensors
+outputs/*/attacker_selector/*.safetensors
+!outputs/mock_demo/disguiser_selector/model.safetensors
+!outputs/mock_demo/attacker_selector/model.safetensors
+outputs/*/disguiser_selector/*.bin
+outputs/*/attacker_selector/*.bin
+presentation/tmp_media/
+*.wav
+*.mp3
+
+# OS / IDE artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
