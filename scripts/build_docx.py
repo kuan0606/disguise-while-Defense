@@ -1,8 +1,13 @@
 """Generate a publication-grade, Japanese Minimalist Editorial Word (.docx)
 technical report directly from report/Technical_Report.html.
 
-Output:
-  report/Technical_Report.docx  (A4, 12pt body, single-spaced, 6 embedded figures)
+Typography & layout features:
+  - A4 (210x297 mm), 12 pt body, true single-spaced rhythm (snapToGrid=0)
+  - Native Word Heading 1 / Heading 2 styles (supports Navigation Pane & TOC)
+  - Native CJK typography: kinsoku, optical punctuation, ZH/EN auto-spacing
+  - Fixed-width editorial three-line tables with repeating headers & merged cells
+  - Subtle hairline-framed 180-DPI figures with cantSplit caption binding
+  - Balanced 2-column IEEE-style References & dynamic Word page-number footer
 """
 
 from __future__ import annotations
@@ -14,7 +19,7 @@ from typing import Any
 from bs4 import BeautifulSoup, NavigableString, Tag
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Mm, Pt, RGBColor
@@ -26,10 +31,11 @@ REPORT_DOCX = ROOT / "report" / "Technical_Report.docx"
 
 # Japanese Minimalist Editorial Palette
 HEX_BG = "F8F6F2"
+HEX_PAPER = "FCFBF9"
 HEX_HEADER = "F4F1EA"
 HEX_CODE_BG = "F2EFE9"
 HEX_BORDER = "E5E0D8"
-HEX_BORDER_DARK = "8E8980"
+HEX_BORDER_DARK = "9C968C"
 HEX_MATCHA = "4E6B56"
 HEX_MATCHA_TINT = "EEF3EF"
 HEX_TERRACOTTA = "B36347"
@@ -39,7 +45,6 @@ RGB_INK = RGBColor(0x22, 0x22, 0x22)
 RGB_MUTED = RGBColor(0x66, 0x62, 0x5C)
 RGB_MATCHA = RGBColor(0x4E, 0x6B, 0x56)
 RGB_MATCHA_DARK = RGBColor(0x2E, 0x47, 0x35)
-RGB_TERRACOTTA = RGBColor(0x8C, 0x43, 0x2B)
 
 FONT_BODY_EA = "Microsoft JhengHei"
 FONT_BODY_LATIN = "Calibri"
@@ -47,6 +52,12 @@ FONT_SERIF_EA = "PMingLiU"
 FONT_SERIF_LATIN = "Georgia"
 FONT_MONO = "Consolas"
 FONT_MATH = "Cambria Math"
+
+CONTENT_WIDTH_MM = 185.0
+
+
+def _mm_to_dxa(mm: float) -> int:
+    return int(round(mm * 56.6929))
 
 
 def _set_run_fonts(run: Any, latin: str, east_asia: str) -> None:
@@ -62,10 +73,34 @@ def _set_run_fonts(run: Any, latin: str, east_asia: str) -> None:
     rFonts.set(qn("w:cs"), latin)
 
 
+def _set_run_letter_spacing(run: Any, twips: int) -> None:
+    rPr = run._r.get_or_add_rPr()
+    sp = OxmlElement("w:spacing")
+    sp.set(qn("w:val"), str(twips))
+    rPr.append(sp)
+
+
 def _set_run_shading(run: Any, fill_hex: str) -> None:
     rPr = run._r.get_or_add_rPr()
     shd = parse_xml(f'<w:shd {nsdecls("w")} w:val="clear" w:color="auto" w:fill="{fill_hex}"/>')
     rPr.append(shd)
+
+
+def _enable_cjk_typography(p: Any) -> None:
+    """Apply native Word CJK typesetting rules and disable inflated East Asian grid snap."""
+    pPr = p._p.get_or_add_pPr()
+    for tag_name, val in (
+        ("w:snapToGrid", "0"),
+        ("w:kinsoku", "1"),
+        ("w:overflowPunct", "1"),
+        ("w:autoSpaceDE", "1"),
+        ("w:autoSpaceDN", "1"),
+    ):
+        el = pPr.find(qn(tag_name))
+        if el is None:
+            el = OxmlElement(tag_name)
+            pPr.append(el)
+        el.set(qn("w:val"), val)
 
 
 def _set_cell_shading(cell: Any, fill_hex: str) -> None:
@@ -74,8 +109,17 @@ def _set_cell_shading(cell: Any, fill_hex: str) -> None:
     tcPr.append(shd)
 
 
-def _set_cell_margins(cell: Any, top: int = 45, bottom: int = 45, left: int = 90, right: int = 90) -> None:
-    """Set table cell margins in dxa (1 pt = 20 dxa)."""
+def _set_cell_width_mm(cell: Any, width_mm: float) -> None:
+    tcPr = cell._tc.get_or_add_tcPr()
+    tcW = tcPr.find(qn("w:tcW"))
+    if tcW is None:
+        tcW = OxmlElement("w:tcW")
+        tcPr.append(tcW)
+    tcW.set(qn("w:w"), str(_mm_to_dxa(width_mm)))
+    tcW.set(qn("w:type"), "dxa")
+
+
+def _set_cell_margins(cell: Any, top: int = 42, bottom: int = 42, left: int = 85, right: int = 85) -> None:
     tcPr = cell._tc.get_or_add_tcPr()
     tcMar = OxmlElement("w:tcMar")
     for side, val in (("top", top), ("bottom", bottom), ("left", left), ("right", right)):
@@ -87,7 +131,6 @@ def _set_cell_margins(cell: Any, top: int = 45, bottom: int = 45, left: int = 90
 
 
 def _set_cell_borders(cell: Any, **borders: tuple[str, int, str]) -> None:
-    """borders: side -> (val, sz_eighths_pt, color_hex)."""
     tcPr = cell._tc.get_or_add_tcPr()
     tcBorders = tcPr.find(qn("w:tcBorders"))
     if tcBorders is None:
@@ -120,15 +163,20 @@ def _set_table_borders(table: Any, **borders: tuple[str, int, str]) -> None:
     tblPr.append(tblBorders)
 
 
-def _set_table_width_mm(table: Any, width_mm: float) -> None:
+def _set_table_fixed_width(table: Any, width_mm: float = CONTENT_WIDTH_MM) -> None:
     tblPr = table._tbl.tblPr
     tblW = tblPr.find(qn("w:tblW"))
     if tblW is None:
         tblW = OxmlElement("w:tblW")
         tblPr.append(tblW)
-    dxa = int(round(width_mm * 56.6929))
-    tblW.set(qn("w:w"), str(dxa))
+    tblW.set(qn("w:w"), str(_mm_to_dxa(width_mm)))
     tblW.set(qn("w:type"), "dxa")
+
+    tblLayout = tblPr.find(qn("w:tblLayout"))
+    if tblLayout is None:
+        tblLayout = OxmlElement("w:tblLayout")
+        tblPr.append(tblLayout)
+    tblLayout.set(qn("w:type"), "fixed")
 
 
 def _set_row_cant_split(row: Any) -> None:
@@ -141,53 +189,43 @@ def _set_row_header(row: Any) -> None:
     trPr.append(OxmlElement("w:tblHeader"))
 
 
-def _set_paragraph_borders(p: Any, **borders: tuple[str, int, str]) -> None:
+def _set_paragraph_borders(p: Any, space: int = 4, **borders: tuple[str, int, str]) -> None:
     pPr = p._p.get_or_add_pPr()
     pBdr = OxmlElement("w:pBdr")
     for side, (val, sz, color) in borders.items():
         el = OxmlElement(f"w:{side}")
         el.set(qn("w:val"), val)
         el.set(qn("w:sz"), str(sz))
-        el.set(qn("w:space"), "4")
+        el.set(qn("w:space"), str(space))
         el.set(qn("w:color"), color)
         pBdr.append(el)
     pPr.append(pBdr)
 
 
+def _add_spacer(doc: Document, pt: float = 1.5) -> None:
+    sp = doc.add_paragraph()
+    _enable_cjk_typography(sp)
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(pt)
+    sp.paragraph_format.line_spacing = Pt(max(1.0, pt))
+
+
 def _add_page_number_fields(paragraph: Any) -> None:
     def _field(instr: str) -> None:
-        r1 = paragraph.add_run()
-        r1.font.size = Pt(8.5)
-        r1.font.color.rgb = RGB_MUTED
-        _set_run_fonts(r1, FONT_BODY_LATIN, FONT_BODY_EA)
-        fld1 = OxmlElement("w:fldChar")
-        fld1.set(qn("w:fldCharType"), "begin")
-        r1._r.append(fld1)
-
-        r2 = paragraph.add_run()
-        r2.font.size = Pt(8.5)
-        r2.font.color.rgb = RGB_MUTED
-        _set_run_fonts(r2, FONT_BODY_LATIN, FONT_BODY_EA)
-        it = OxmlElement("w:instrText")
-        it.set(qn("xml:space"), "preserve")
-        it.text = f" {instr} "
-        r2._r.append(it)
-
-        r3 = paragraph.add_run()
-        r3.font.size = Pt(8.5)
-        r3.font.color.rgb = RGB_MUTED
-        _set_run_fonts(r3, FONT_BODY_LATIN, FONT_BODY_EA)
-        fld2 = OxmlElement("w:fldChar")
-        fld2.set(qn("w:fldCharType"), "separate")
-        r3._r.append(fld2)
-
-        r4 = paragraph.add_run()
-        r4.font.size = Pt(8.5)
-        r4.font.color.rgb = RGB_MUTED
-        _set_run_fonts(r4, FONT_BODY_LATIN, FONT_BODY_EA)
-        fld3 = OxmlElement("w:fldChar")
-        fld3.set(qn("w:fldCharType"), "end")
-        r4._r.append(fld3)
+        for ftype in ("begin", None, "separate", "end"):
+            r = paragraph.add_run()
+            r.font.size = Pt(8.5)
+            r.font.color.rgb = RGB_MUTED
+            _set_run_fonts(r, FONT_BODY_LATIN, FONT_BODY_EA)
+            if ftype is None:
+                it = OxmlElement("w:instrText")
+                it.set(qn("xml:space"), "preserve")
+                it.text = f" {instr} "
+                r._r.append(it)
+            else:
+                fld = OxmlElement("w:fldChar")
+                fld.set(qn("w:fldCharType"), ftype)
+                r._r.append(fld)
 
     for text, field in (("第 ", "PAGE"), (" / ", "NUMPAGES"), (" 頁", None)):
         r = paragraph.add_run(text)
@@ -226,7 +264,7 @@ def _render_inline(
         run.font.superscript = sup
         run.font.color.rgb = color
         if is_code:
-            run.font.size = Pt(max(8.0, size_pt - 2.0))
+            run.font.size = Pt(max(7.8, size_pt - 2.0))
             _set_run_fonts(run, FONT_MONO, FONT_BODY_EA)
             _set_run_shading(run, HEX_CODE_BG)
         else:
@@ -264,30 +302,55 @@ def _render_inline(
         )
 
 
-def _disable_snap_to_grid(p: Any) -> None:
-    pPr = p._p.get_or_add_pPr()
-    el = pPr.find(qn("w:snapToGrid"))
-    if el is None:
-        el = OxmlElement("w:snapToGrid")
-        pPr.append(el)
-    el.set(qn("w:val"), "0")
-
-
 def _style_body_p(
     p: Any,
     space_after: float = 2.0,
     space_before: float = 0.0,
-    line_spacing_pt: float | None = 14.5,
+    line_spacing_pt: float = 14.9,
 ) -> None:
-    _disable_snap_to_grid(p)
+    _enable_cjk_typography(p)
     pf = p.paragraph_format
     pf.space_before = Pt(space_before)
     pf.space_after = Pt(space_after)
-    if line_spacing_pt is not None:
-        pf.line_spacing = Pt(line_spacing_pt)
-    else:
-        pf.line_spacing = 1.0
+    pf.line_spacing = Pt(line_spacing_pt)
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
+
+def _configure_styles(doc: Document) -> None:
+    normal = doc.styles["Normal"]
+    normal.font.name = FONT_BODY_LATIN
+    normal.font.size = Pt(12)
+    normal.font.color.rgb = RGB_INK
+    rPr = normal.element.get_or_add_rPr()
+    rFonts = rPr.find(qn("w:rFonts"))
+    if rFonts is None:
+        rFonts = OxmlElement("w:rFonts")
+        rPr.insert(0, rFonts)
+    rFonts.set(qn("w:ascii"), FONT_BODY_LATIN)
+    rFonts.set(qn("w:hAnsi"), FONT_BODY_LATIN)
+    rFonts.set(qn("w:eastAsia"), FONT_BODY_EA)
+
+    # Native Word Heading 1 & Heading 2 (enables Navigation Pane & TOC)
+    for style_name, sz, color, before, after in (
+        ("Heading 1", 12.6, RGB_INK, 5.0, 2.2),
+        ("Heading 2", 12.0, RGB_MATCHA, 3.8, 1.6),
+    ):
+        st = doc.styles[style_name]
+        st.font.name = FONT_SERIF_LATIN
+        st.font.size = Pt(sz)
+        st.font.bold = True
+        st.font.color.rgb = color
+        st.paragraph_format.space_before = Pt(before)
+        st.paragraph_format.space_after = Pt(after)
+        st.paragraph_format.keep_with_next = True
+        srPr = st.element.get_or_add_rPr()
+        srFonts = srPr.find(qn("w:rFonts"))
+        if srFonts is None:
+            srFonts = OxmlElement("w:rFonts")
+            srPr.insert(0, srFonts)
+        srFonts.set(qn("w:ascii"), FONT_SERIF_LATIN)
+        srFonts.set(qn("w:hAnsi"), FONT_SERIF_LATIN)
+        srFonts.set(qn("w:eastAsia"), FONT_SERIF_EA)
 
 
 def _add_callout_box(
@@ -295,17 +358,17 @@ def _add_callout_box(
     tag: Tag,
     fill_hex: str,
     accent_hex: str,
-    size_pt: float = 10.5,
+    size_pt: float = 10.4,
 ) -> None:
     tbl = doc.add_table(rows=1, cols=1)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
-    _set_table_width_mm(tbl, 184.0)
+    _set_table_fixed_width(tbl, CONTENT_WIDTH_MM)
     _set_row_cant_split(tbl.rows[0])
     cell = tbl.cell(0, 0)
-    cell.width = Mm(184.0)
+    _set_cell_width_mm(cell, CONTENT_WIDTH_MM)
     _set_cell_shading(cell, fill_hex)
-    _set_cell_margins(cell, top=65, bottom=65, left=130, right=110)
+    _set_cell_margins(cell, top=65, bottom=65, left=135, right=110)
     _set_cell_borders(
         cell,
         top=("single", 4, HEX_BORDER),
@@ -315,14 +378,13 @@ def _add_callout_box(
     )
 
     p_nodes = [c for c in tag.children if isinstance(c, Tag) and c.name == "p"]
-    ls_pt = size_pt + 2.2
+    ls_pt = size_pt + 2.3
     if p_nodes:
         for i, p_node in enumerate(p_nodes):
             p = cell.paragraphs[0] if i == 0 else cell.add_paragraph()
             _style_body_p(p, space_after=2.0 if i < len(p_nodes) - 1 else 0.0, line_spacing_pt=ls_pt)
             _render_inline(p, p_node, size_pt=size_pt)
     else:
-        # Split on top-level <br> so Word justify never stretches a line before a soft return
         groups: list[list[Any]] = [[]]
         for c in tag.children:
             if isinstance(c, Tag) and c.name.lower() == "br":
@@ -332,17 +394,13 @@ def _add_callout_box(
         groups = [g for g in groups if any((isinstance(x, Tag) or str(x).strip()) for x in g)]
         for i, grp in enumerate(groups):
             p = cell.paragraphs[0] if i == 0 else cell.add_paragraph()
-            _style_body_p(p, space_after=1.8 if i < len(groups) - 1 else 0.0, line_spacing_pt=ls_pt)
+            _style_body_p(p, space_after=2.0 if i < len(groups) - 1 else 0.0, line_spacing_pt=ls_pt)
             if i == 0 and len(groups) > 1:
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             for node in grp:
                 _render_inline(p, node, size_pt=size_pt)
 
-    spacer = doc.add_paragraph()
-    _disable_snap_to_grid(spacer)
-    spacer.paragraph_format.space_before = Pt(0)
-    spacer.paragraph_format.space_after = Pt(1.5)
-    spacer.paragraph_format.line_spacing = Pt(1.5)
+    _add_spacer(doc, 1.6)
 
 
 def _add_equation_box(doc: Document, tag: Tag) -> None:
@@ -353,7 +411,7 @@ def _add_equation_box(doc: Document, tag: Tag) -> None:
     tbl = doc.add_table(rows=1, cols=2)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
-    _set_table_width_mm(tbl, 184.0)
+    _set_table_fixed_width(tbl, CONTENT_WIDTH_MM)
     _set_row_cant_split(tbl.rows[0])
     _set_table_borders(
         tbl,
@@ -366,15 +424,15 @@ def _add_equation_box(doc: Document, tag: Tag) -> None:
     )
 
     c0, c1 = tbl.cell(0, 0), tbl.cell(0, 1)
-    c0.width = Mm(168.0)
-    c1.width = Mm(16.0)
+    _set_cell_width_mm(c0, 169.0)
+    _set_cell_width_mm(c1, 16.0)
     for c in (c0, c1):
         _set_cell_shading(c, HEX_BG)
-        _set_cell_margins(c, top=45, bottom=45, left=80, right=80)
+        _set_cell_margins(c, top=46, bottom=46, left=80, right=80)
         c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
 
     p0 = c0.paragraphs[0]
-    _disable_snap_to_grid(p0)
+    _enable_cjk_typography(p0)
     p0.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p0.paragraph_format.space_before = Pt(0)
     p0.paragraph_format.space_after = Pt(0)
@@ -382,7 +440,7 @@ def _add_equation_box(doc: Document, tag: Tag) -> None:
     _render_inline(p0, formula_node, size_pt=10.5, latin_font=FONT_MATH, ea_font=FONT_BODY_EA)
 
     p1 = c1.paragraphs[0]
-    _disable_snap_to_grid(p1)
+    _enable_cjk_typography(p1)
     p1.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     p1.paragraph_format.space_before = Pt(0)
     p1.paragraph_format.space_after = Pt(0)
@@ -391,11 +449,7 @@ def _add_equation_box(doc: Document, tag: Tag) -> None:
     r.font.color.rgb = RGB_MUTED
     _set_run_fonts(r, FONT_SERIF_LATIN, FONT_BODY_EA)
 
-    spacer = doc.add_paragraph()
-    _disable_snap_to_grid(spacer)
-    spacer.paragraph_format.space_before = Pt(0)
-    spacer.paragraph_format.space_after = Pt(1.5)
-    spacer.paragraph_format.line_spacing = Pt(1.5)
+    _add_spacer(doc, 1.5)
 
 
 def _add_algo_box(doc: Document, tag: Tag) -> None:
@@ -405,12 +459,12 @@ def _add_algo_box(doc: Document, tag: Tag) -> None:
     tbl = doc.add_table(rows=1, cols=1)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
-    _set_table_width_mm(tbl, 184.0)
+    _set_table_fixed_width(tbl, CONTENT_WIDTH_MM)
     _set_row_cant_split(tbl.rows[0])
     cell = tbl.cell(0, 0)
-    cell.width = Mm(184.0)
+    _set_cell_width_mm(cell, CONTENT_WIDTH_MM)
     _set_cell_shading(cell, HEX_BG)
-    _set_cell_margins(cell, top=55, bottom=55, left=105, right=95)
+    _set_cell_margins(cell, top=55, bottom=55, left=110, right=95)
     _set_cell_borders(
         cell,
         top=("single", 12, HEX_MATCHA),
@@ -420,9 +474,10 @@ def _add_algo_box(doc: Document, tag: Tag) -> None:
     )
 
     p_title = cell.paragraphs[0]
+    _enable_cjk_typography(p_title)
     p_title.paragraph_format.space_before = Pt(0)
     p_title.paragraph_format.space_after = Pt(3)
-    _set_paragraph_borders(p_title, bottom=("single", 4, HEX_BORDER))
+    _set_paragraph_borders(p_title, space=3, bottom=("single", 4, HEX_BORDER))
     if title_el is not None:
         _render_inline(
             p_title,
@@ -436,7 +491,7 @@ def _add_algo_box(doc: Document, tag: Tag) -> None:
 
     if pre_el is not None:
         p_code = cell.add_paragraph()
-        _disable_snap_to_grid(p_code)
+        _enable_cjk_typography(p_code)
         p_code.paragraph_format.space_before = Pt(1.5)
         p_code.paragraph_format.space_after = Pt(0)
         p_code.paragraph_format.line_spacing = Pt(10.0)
@@ -445,17 +500,14 @@ def _add_algo_box(doc: Document, tag: Tag) -> None:
         run.font.color.rgb = RGB_INK
         _set_run_fonts(run, FONT_MONO, FONT_BODY_EA)
 
-    spacer = doc.add_paragraph()
-    _disable_snap_to_grid(spacer)
-    spacer.paragraph_format.space_before = Pt(0)
-    spacer.paragraph_format.space_after = Pt(1.5)
-    spacer.paragraph_format.line_spacing = Pt(1.5)
+    _add_spacer(doc, 1.5)
 
 
 def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> None:
     caption_el = table_tag.find("caption")
     if caption_el is not None:
         p_cap = doc.add_paragraph()
+        _enable_cjk_typography(p_cap)
         p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p_cap.paragraph_format.space_before = Pt(3)
         p_cap.paragraph_format.space_after = Pt(2.5)
@@ -483,7 +535,6 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
         for tr in table_tag.find_all("tr", recursive=False):
             rows_html.append((tr, False))
 
-    # Build 2D occupancy matrix to handle arbitrary rowspan/colspan cleanly
     grid: list[list[Any]] = []
     max_cols = 0
     for r_idx, (tr, _) in enumerate(rows_html):
@@ -511,15 +562,16 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
     tbl = doc.add_table(rows=num_rows, cols=max_cols)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
-    _set_table_width_mm(tbl, 184.0)
+    _set_table_fixed_width(tbl, CONTENT_WIDTH_MM)
 
     if is_meta:
+        # Refined Japanese editorial horizontal-rule metadata strip (no heavy outer box)
         _set_table_borders(
             tbl,
-            top=("single", 4, HEX_BORDER),
-            bottom=("single", 4, HEX_BORDER),
-            left=("single", 4, HEX_BORDER),
-            right=("single", 4, HEX_BORDER),
+            top=("single", 8, HEX_MATCHA),
+            bottom=("single", 8, HEX_MATCHA),
+            left=("none", 0, "FFFFFF"),
+            right=("none", 0, "FFFFFF"),
             insideH=("single", 4, HEX_BORDER),
             insideV=("single", 4, HEX_BORDER),
         )
@@ -534,10 +586,10 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
             insideV=("none", 0, "FFFFFF"),
         )
 
-    # Extract optional percentage widths from first header/body row
     col_widths_mm: list[float] | None = None
     if is_meta and max_cols == 4:
-        col_widths_mm = [28.0, 64.0, 28.0, 64.0]
+        # Wide GitHub URL column so the full repository URL stays cleanly on one line
+        col_widths_mm = [23.0, 77.0, 24.0, 61.0]
     else:
         first_tr = rows_html[0][0]
         first_cells = first_tr.find_all(["th", "td"], recursive=False)
@@ -550,7 +602,9 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
                     parsed_pcts.append(float(m.group(1)))
             if len(parsed_pcts) == max_cols and sum(parsed_pcts) > 0:
                 total_pct = sum(parsed_pcts)
-                col_widths_mm = [184.0 * p / total_pct for p in parsed_pcts]
+                col_widths_mm = [CONTENT_WIDTH_MM * p / total_pct for p in parsed_pcts]
+        if col_widths_mm is None and max_cols == 9:
+            col_widths_mm = [27.0, 23.0, 19.0, 19.0, 20.0, 18.0, 17.0, 21.0, 21.0]
 
     for r_idx, (tr, is_header_row) in enumerate(rows_html):
         row = tbl.rows[r_idx]
@@ -568,13 +622,12 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
             if rs > 1 or cs > 1:
                 w_cell = w_cell.merge(tbl.cell(r_idx + rs - 1, c_idx + cs - 1))
 
-            if col_widths_mm and cs == 1:
-                w_cell.width = Mm(col_widths_mm[c_idx])
-            elif col_widths_mm and cs > 1:
-                w_cell.width = Mm(sum(col_widths_mm[c_idx : c_idx + cs]))
+            if col_widths_mm:
+                w_mm = sum(col_widths_mm[c_idx : c_idx + cs])
+                _set_cell_width_mm(w_cell, w_mm)
 
             w_cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            _set_cell_margins(w_cell, top=32, bottom=32, left=65, right=65)
+            _set_cell_margins(w_cell, top=32, bottom=32, left=60, right=60)
 
             classes = set(cell_tag.get("class") or [])
             is_th = cell_tag.name.lower() == "th" or is_header_row
@@ -589,12 +642,13 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
                 _set_cell_borders(w_cell, bottom=("single", 6, HEX_BORDER_DARK))
 
             p = w_cell.paragraphs[0]
-            _disable_snap_to_grid(p)
+            _enable_cjk_typography(p)
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(0)
             if is_header_row or is_th:
                 p.paragraph_format.keep_with_next = True
-            font_sz = 8.4 if max_cols >= 7 else (8.8 if not is_meta else 8.8)
+
+            font_sz = 8.3 if max_cols >= 7 else (8.6 if is_meta else 8.8)
             p.paragraph_format.line_spacing = Pt(font_sz + 2.0)
 
             if is_th or "ctr" in classes:
@@ -605,6 +659,8 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
 
             txt_color = RGB_MATCHA_DARK if is_hl_row else RGB_INK
+            if is_meta and not is_meta_k and "github.com" in cell_tag.get_text():
+                txt_color = RGB_MATCHA
             _render_inline(
                 p,
                 cell_tag,
@@ -613,16 +669,38 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
                 bold=(is_th or is_meta_k or is_hl_row),
             )
 
-    spacer = doc.add_paragraph()
-    _disable_snap_to_grid(spacer)
-    spacer.paragraph_format.space_before = Pt(0)
-    spacer.paragraph_format.space_after = Pt(1.5)
-    spacer.paragraph_format.line_spacing = Pt(1.5)
+    _add_spacer(doc, 1.5)
 
 
 def _add_figure_block(doc: Document, tag: Tag) -> None:
+    """Place figure and caption inside a clean hairline editorial card so they never split."""
     img_el = tag.find("img")
     cap_el = tag.find(class_="fig-cap")
+
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False
+    _set_table_fixed_width(tbl, CONTENT_WIDTH_MM)
+    _set_row_cant_split(tbl.rows[0])
+    cell = tbl.cell(0, 0)
+    _set_cell_width_mm(cell, CONTENT_WIDTH_MM)
+    _set_cell_shading(cell, HEX_PAPER)
+    _set_cell_margins(cell, top=48, bottom=42, left=80, right=80)
+    _set_cell_borders(
+        cell,
+        top=("single", 4, HEX_BORDER),
+        bottom=("single", 4, HEX_BORDER),
+        left=("single", 4, HEX_BORDER),
+        right=("single", 4, HEX_BORDER),
+    )
+
+    p_img = cell.paragraphs[0]
+    _enable_cjk_typography(p_img)
+    p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_img.paragraph_format.space_before = Pt(0)
+    p_img.paragraph_format.space_after = Pt(2)
+    p_img.paragraph_format.keep_with_next = True
+
     if img_el is not None:
         rel_src = str(img_el.get("src", ""))
         img_path = (REPORT_HTML.parent / rel_src).resolve()
@@ -631,37 +709,32 @@ def _add_figure_block(doc: Document, tag: Tag) -> None:
                 px_w, px_h = im.size
             aspect = px_w / max(1, px_h)
             style_str = str(img_el.get("style", ""))
-            max_h_mm = 39.5
+            max_h_mm = 38.5
             m_h = re.search(r"max-height\s*:\s*([0-9.]+)mm", style_str)
             if m_h:
-                max_h_mm = float(m_h.group(1)) * 1.08
-            max_w_mm = 176.0
+                max_h_mm = float(m_h.group(1)) * 1.06
+            max_w_mm = 172.0
             m_w = re.search(r"max-width\s*:\s*([0-9.]+)%", style_str)
             if m_w:
-                max_w_mm = 180.0 * float(m_w.group(1)) / 100.0
+                max_w_mm = 174.0 * float(m_w.group(1)) / 100.0
 
             draw_w = max_w_mm
             draw_h = draw_w / aspect
             if draw_h > max_h_mm:
                 draw_h = max_h_mm
                 draw_w = draw_h * aspect
-
-            p_img = doc.add_paragraph()
-            _disable_snap_to_grid(p_img)
-            p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_img.paragraph_format.space_before = Pt(1.5)
-            p_img.paragraph_format.space_after = Pt(1.0)
-            p_img.paragraph_format.keep_with_next = True
             p_img.add_run().add_picture(str(img_path), width=Mm(draw_w))
 
     if cap_el is not None:
-        p_cap = doc.add_paragraph()
-        _disable_snap_to_grid(p_cap)
+        p_cap = cell.add_paragraph()
+        _enable_cjk_typography(p_cap)
         p_cap.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p_cap.paragraph_format.space_before = Pt(0)
-        p_cap.paragraph_format.space_after = Pt(3)
+        p_cap.paragraph_format.space_before = Pt(1.5)
+        p_cap.paragraph_format.space_after = Pt(0)
         p_cap.paragraph_format.line_spacing = Pt(10.8)
-        _render_inline(p_cap, cap_el, size_pt=8.6, color=RGB_MUTED)
+        _render_inline(p_cap, cap_el, size_pt=8.5, color=RGB_MUTED)
+
+    _add_spacer(doc, 2.0)
 
 
 def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> Path:
@@ -671,8 +744,9 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
         raise RuntimeError("Missing <body> in Technical_Report.html")
 
     doc = Document()
+    _configure_styles(doc)
 
-    # Configure A4 page setup & margins
+    # A4 page setup & clean editorial margins
     section = doc.sections[0]
     section.page_width = Mm(210)
     section.page_height = Mm(297)
@@ -683,34 +757,54 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
     section.header_distance = Mm(4.5)
     section.footer_distance = Mm(4.5)
 
-    # Header & dynamic page-number Footer
-    hdr_p = section.header.paragraphs[0]
-    hdr_p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    hdr_p.paragraph_format.space_after = Pt(2)
-    _set_paragraph_borders(hdr_p, bottom=("single", 4, HEX_BORDER))
-    hr = hdr_p.add_run("高等密碼學期末專題 — Disguise While Defense")
-    hr.font.size = Pt(8.5)
-    hr.font.color.rgb = RGB_MUTED
-    _set_run_fonts(hr, FONT_BODY_LATIN, FONT_BODY_EA)
+    # Editorial running header via 2-column borderless table (100% flush-right across Word/LibreOffice/Docs)
+    hdr_p0 = section.header.paragraphs[0]
+    hdr_p0.paragraph_format.space_before = Pt(0)
+    hdr_p0.paragraph_format.space_after = Pt(0)
+    hdr_p0.paragraph_format.line_spacing = Pt(1)
+    htbl = section.header.add_table(rows=1, cols=2, width=Mm(CONTENT_WIDTH_MM))
+    htbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    htbl.autofit = False
+    _set_table_fixed_width(htbl, CONTENT_WIDTH_MM)
+    _set_table_borders(
+        htbl,
+        top=("none", 0, "FFFFFF"),
+        bottom=("single", 4, HEX_BORDER),
+        left=("none", 0, "FFFFFF"),
+        right=("none", 0, "FFFFFF"),
+        insideH=("none", 0, "FFFFFF"),
+        insideV=("none", 0, "FFFFFF"),
+    )
+    hc0, hc1 = htbl.cell(0, 0), htbl.cell(0, 1)
+    _set_cell_width_mm(hc0, 75.0)
+    _set_cell_width_mm(hc1, CONTENT_WIDTH_MM - 75.0)
+    for hc in (hc0, hc1):
+        _set_cell_margins(hc, top=0, bottom=28, left=0, right=0)
+    hp_l = hc0.paragraphs[0]
+    _enable_cjk_typography(hp_l)
+    hp_l.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    hp_l.paragraph_format.space_after = Pt(0)
+    hr_l = hp_l.add_run("高等密碼學期末專題技術報告")
+    hr_l.font.size = Pt(8.2)
+    hr_l.font.color.rgb = RGB_MUTED
+    _set_run_fonts(hr_l, FONT_BODY_LATIN, FONT_BODY_EA)
+    hp_r = hc1.paragraphs[0]
+    _enable_cjk_typography(hp_r)
+    hp_r.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    hp_r.paragraph_format.space_after = Pt(0)
+    hr_r = hp_r.add_run("Disguise While Defense · 邱冠穎 (P1569852)")
+    hr_r.font.size = Pt(8.2)
+    hr_r.font.color.rgb = RGB_MUTED
+    _set_run_fonts(hr_r, FONT_SERIF_LATIN, FONT_BODY_EA)
 
+    # Editorial running footer with hairline top rule & dynamic page number
     ftr_p = section.footer.paragraphs[0]
+    _enable_cjk_typography(ftr_p)
     ftr_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     ftr_p.paragraph_format.space_before = Pt(2)
+    _set_paragraph_borders(ftr_p, space=3, top=("single", 4, HEX_BORDER))
     _add_page_number_fields(ftr_p)
 
-    # Normal style: A4, 12pt, single-spaced per course rubric
-    normal = doc.styles["Normal"]
-    normal.font.name = FONT_BODY_LATIN
-    normal.font.size = Pt(12)
-    normal.font.color.rgb = RGB_INK
-    rPr = normal.element.get_or_add_rPr()
-    rFonts = OxmlElement("w:rFonts")
-    rFonts.set(qn("w:ascii"), FONT_BODY_LATIN)
-    rFonts.set(qn("w:hAnsi"), FONT_BODY_LATIN)
-    rFonts.set(qn("w:eastAsia"), FONT_BODY_EA)
-    rPr.insert(0, rFonts)
-
-    # Walk top-level children in body
     for child in body.children:
         if not isinstance(child, Tag):
             continue
@@ -718,33 +812,42 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
         tag_name = child.name.lower()
 
         if "page-break" in classes:
-            # Allow natural Word flow to avoid half-blank overflow pages
             continue
 
         if "title-block" in classes:
             ct = child.find(class_="course-tag")
             if ct:
                 p = doc.add_paragraph()
+                _enable_cjk_typography(p)
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 p.paragraph_format.space_before = Pt(0)
-                p.paragraph_format.space_after = Pt(2)
-                _render_inline(p, ct, size_pt=9.5, color=RGB_MATCHA, bold=True)
+                p.paragraph_format.space_after = Pt(2.5)
+                _set_paragraph_borders(p, space=4, top=("single", 12, HEX_MATCHA))
+                r = p.add_run(ct.get_text(strip=True))
+                r.font.size = Pt(9.2)
+                r.font.color.rgb = RGB_MATCHA
+                r.bold = True
+                _set_run_fonts(r, FONT_BODY_LATIN, FONT_BODY_EA)
+                _set_run_letter_spacing(r, 16)
             zh = child.find(class_="report-title-zh")
             if zh:
                 p = doc.add_paragraph()
+                _enable_cjk_typography(p)
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                p.paragraph_format.space_before = Pt(0)
+                p.paragraph_format.space_before = Pt(1)
                 p.paragraph_format.space_after = Pt(2)
-                p.paragraph_format.line_spacing = 1.12
+                p.paragraph_format.line_spacing = Pt(18.5)
                 _render_inline(
                     p, zh, size_pt=14.5, color=RGB_INK, latin_font=FONT_SERIF_LATIN, ea_font=FONT_SERIF_EA, bold=True
                 )
             en = child.find(class_="report-title-en")
             if en:
                 p = doc.add_paragraph()
+                _enable_cjk_typography(p)
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 p.paragraph_format.space_before = Pt(0)
                 p.paragraph_format.space_after = Pt(4)
+                p.paragraph_format.line_spacing = Pt(11.8)
                 _render_inline(
                     p, en, size_pt=9.2, color=RGB_MUTED, latin_font=FONT_SERIF_LATIN, ea_font=FONT_SERIF_EA, italic=True
                 )
@@ -754,7 +857,7 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
             continue
 
         if "abstract-box" in classes:
-            _add_callout_box(doc, child, fill_hex=HEX_BG, accent_hex=HEX_MATCHA, size_pt=10.5)
+            _add_callout_box(doc, child, fill_hex=HEX_BG, accent_hex=HEX_MATCHA, size_pt=10.3)
             continue
 
         if "callout-warn" in classes:
@@ -778,16 +881,14 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
             continue
 
         if tag_name == "h1":
-            p = doc.add_paragraph()
-            _disable_snap_to_grid(p)
+            p = doc.add_paragraph(style="Heading 1")
+            _enable_cjk_typography(p)
             if child.get_text(strip=True).startswith("七、"):
                 p.paragraph_format.page_break_before = True
-            p.paragraph_format.space_before = Pt(4.5)
-            p.paragraph_format.space_after = Pt(2.0)
             p.paragraph_format.line_spacing = Pt(16.0)
-            p.paragraph_format.keep_with_next = True
             _set_paragraph_borders(
                 p,
+                space=4,
                 left=("single", 18, HEX_MATCHA),
                 bottom=("single", 6, HEX_BORDER),
             )
@@ -797,12 +898,9 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
             continue
 
         if tag_name == "h2":
-            p = doc.add_paragraph()
-            _disable_snap_to_grid(p)
-            p.paragraph_format.space_before = Pt(3.5)
-            p.paragraph_format.space_after = Pt(1.5)
+            p = doc.add_paragraph(style="Heading 2")
+            _enable_cjk_typography(p)
             p.paragraph_format.line_spacing = Pt(15.2)
-            p.paragraph_format.keep_with_next = True
             _render_inline(
                 p, child, size_pt=12.0, color=RGB_MATCHA, latin_font=FONT_SERIF_LATIN, ea_font=FONT_SERIF_EA, bold=True
             )
@@ -818,12 +916,11 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
             is_refs = "refs" in classes
             items = child.find_all("li", recursive=False)
             if is_refs:
-                # 2-column borderless table for compact IEEE-style References (mirrors 10-page PDF)
                 mid = (len(items) + 1) // 2
                 ref_tbl = doc.add_table(rows=1, cols=2)
                 ref_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
                 ref_tbl.autofit = False
-                _set_table_width_mm(ref_tbl, 184.0)
+                _set_table_fixed_width(ref_tbl, CONTENT_WIDTH_MM)
                 _set_row_cant_split(ref_tbl.rows[0])
                 _set_table_borders(
                     ref_tbl,
@@ -836,12 +933,12 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
                 )
                 for col_i, subset in enumerate((items[:mid], items[mid:])):
                     cell = ref_tbl.cell(0, col_i)
-                    cell.width = Mm(92.0)
-                    _set_cell_margins(cell, top=10, bottom=10, left=0 if col_i == 0 else 75, right=75 if col_i == 0 else 0)
+                    _set_cell_width_mm(cell, CONTENT_WIDTH_MM / 2.0)
+                    _set_cell_margins(cell, top=10, bottom=10, left=0 if col_i == 0 else 80, right=80 if col_i == 0 else 0)
                     for j, li in enumerate(subset):
                         ref_num = j + 1 if col_i == 0 else mid + j + 1
                         p = cell.paragraphs[0] if j == 0 else cell.add_paragraph()
-                        _disable_snap_to_grid(p)
+                        _enable_cjk_typography(p)
                         p.paragraph_format.left_indent = Cm(0.55)
                         p.paragraph_format.first_line_indent = Cm(-0.55)
                         p.paragraph_format.space_before = Pt(0)
@@ -875,7 +972,7 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out_path))
-    print(f"Generated Word technical report: {out_path} ({out_path.stat().st_size / 1024:.1f} KB)")
+    print(f"Generated beautified Word technical report: {out_path} ({out_path.stat().st_size / 1024:.1f} KB)")
     return out_path
 
 

@@ -281,41 +281,41 @@
 </div>
 
 <div class="abstract-box">
-  <p><strong>摘要：</strong>大型語言模型（LLM）現有越獄防禦機制多採用「直接拒絕回覆」（如輸出 <code>Sorry, I can't assist with that</code>），然而此類與提問無關之拒絕回應等同於向自適應攻擊者暴露明確的防禦偵測預言機（Detection Oracle），使攻擊者得以蒐集遭拒樣本並持續強化越獄能力。本專題以 Xu 等人於 IEEE TIFS 2026 發表之 <em>Disguise While Defense</em> 為核心基礎，在不修改黑盒 LLM 權重的前提下，獨立實作完整之多代理零和賽局框架：第一階段以 SciPy HiGHS 線性規劃實作 <strong>Minimax Q-Learning</strong> 優化上下文學習（ICL）範例選擇；第二階段以 PyTorch 建構 <strong>RoBERTa 策略選擇器</strong>，結合偽標籤監督微調（SFT）與修正梯度方向後之 <strong>REINFORCE 策略梯度（PG）</strong>進行迭代改寫，並輔以 Nash 均衡檢驗、雙評估系統、四種閉源基準方法、多後端介面（OpenAI／Gemini／HuggingFace／Mock）及互動式 FastAPI 視覺化儀表板。經 27 項自動化單元與整合測試、五種子統計檢定、九組元件消融、十輪自適應模擬與密碼學側通道（區分優勢與互資訊）及 CipherChat 壓力驗證，本實作完整重現演算法之數學性質與防禦意圖隱藏機制；同時本文於安全分析中嚴格區分「功能與經驗性測試通過」與「形式化密碼學可證明安全」，為 LLM 抗側通道回饋防禦提供可查核之工程參考。</p>
+  <p><strong>摘要：</strong>多數大型語言模型（LLM）越獄防禦仰賴直接拒絕回覆（例如輸出 <code>Sorry, I can't assist with that</code>）。這類與提問無關的拒答會向自適應攻擊者暴露防禦偵測預言機（Detection Oracle），使攻擊方得以回收遭拒樣本並持續調整越獄策略。本專題依據 Xu 等人發表於 IEEE TIFS 2026 之 <em>Disguise While Defense</em> [1]，在不修改黑盒 LLM 權重的前提下，獨立實作兩階段多代理零和賽局框架。第一階段以 SciPy HiGHS 線性規劃實作 <strong>Minimax Q-Learning</strong>，用於最佳化上下文學習（ICL）範例選擇；第二階段以 PyTorch 建構 <strong>RoBERTa 策略選擇器</strong>，結合偽標籤監督微調（SFT）與修正梯度方向後的 <strong>REINFORCE 策略梯度（PG）</strong>執行迭代改寫。系統另整合 Nash 均衡檢驗、雙評估器、四種閉源基準方法、四類模型後端（OpenAI、Gemini、HuggingFace、Mock）及 FastAPI 互動儀表板。透過 27 項自動化單元與整合測試、五種子統計檢定、九組元件消融、十輪自適應模擬、密碼學側通道量測（區分優勢與互資訊）、CipherChat 編碼測試，以及本機 RTX 4070 上之 4-bit Mistral-7B-Instruct 實測，本文驗證了演算法的數學性質與防禦意圖隱藏效果，同時於安全分析中明確區分「功能與經驗性測試通過」與「形式化密碼學可證明安全」。</p>
   <p><strong>關鍵詞：</strong>大型語言模型安全、防禦意圖偽裝、多代理零和賽局、Minimax Q-Learning、策略梯度、抗自適應資訊洩漏</p>
 </div>
 
 <h1>一、研究問題與背景動機</h1>
 
 <h2>1.1 大型語言模型越獄攻擊與現有防禦困境</h2>
-<p>隨著大型語言模型（Large Language Models, LLMs）在程式碼生成、知識問答與代理系統中廣泛部署，其潛在的資訊安全與倫理風險日益嚴峻。惡意使用者透過越獄攻擊（Jailbreak Attacks）——例如角色扮演、情境包裝、漸進式提示詞最佳化或密文編碼——誘導已完成安全對齊（Safety Alignment）的模型輸出非法、侵害隱私或具危害性的指導內容。為抵禦此類威脅，學術界與產業界已提出提示詞安全強化、指令微調（Instruction Fine-Tuning）、基於人類回饋之強化學習（RLHF）以及困惑度過濾（PPL Filter）等防禦機制。</p>
-<p>然而，現行主流防禦幾乎皆屬於「強拒絕式防禦（Refusal-based Defense）」。當模型偵測到潛在惡意輸入時，往往直接輸出制式化拒絕語句，例如「抱歉，我無法協助處理此請求」。雖然此類回覆在單次互動中成功阻止了有害資訊輸出，但在動態對抗環境下卻引入了嚴重的次生安全漏洞：拒絕回覆與使用者提問內容明顯脫節，且帶有高辨識度的拒絕關鍵詞，使攻擊者能毫不費力地判斷「本次越獄已被防禦系統識破」。</p>
+<p>已完成安全對齊（Safety Alignment）的大型語言模型（Large Language Models, LLMs）在程式碼生成、問答與代理應用中仍面臨越獄攻擊（Jailbreak Attacks）。攻擊者常藉助角色扮演、情境包裝、迭代提示詞搜尋或密文編碼，誘導模型輸出非法、侵害隱私或具實質危害的指導內容。現有防禦大致涵蓋提示詞安全強化、指令微調（Instruction Fine-Tuning）、基於人類回饋之強化學習（RLHF）及困惑度過濾（PPL Filter）。</p>
+<p>然而，上述防禦大多屬於強拒絕式機制（Refusal-based Defense）。模型一旦辨識出可疑請求，便直接輸出制式拒答（例如「抱歉，我無法協助處理此請求」）。這種作法在單次對話中能阻擋有害輸出，但在多輪對抗情境下會引入次生弱點：拒答內容與原提問脫節，且包含辨識度高的拒絕用語，使攻擊者能直接判別此次越獄已被攔截。</p>
 
 <h2>1.2 從密碼學與資訊隱藏視角審視防禦意圖洩漏</h2>
-<p>若以高等密碼學與資訊安全之<strong>自適應敵手模型（Adaptive Adversary Model）</strong>與<strong>預言機側通道洩漏（Oracle Side-Channel Leakage）</strong>加以審視，傳統拒絕回覆的本質缺陷極為清晰。在經典密碼分析（如 Padding Oracle Attack 或錯誤訊息側通道）中，即便系統未直接吐出明文或密鑰，只要回應行為在不同內部狀態下呈現可區分性（Distinguishability），自適應攻擊者即可藉由大量查詢統計系統之輸入—輸出分佈，逐步推導出防禦邊界並構造繞過輸入。同理，在 LLM 越獄對抗中（如 MasterKey、PAIR、GPTFUZZER 與 TAP 等迭代回饋式攻擊），攻擊者正是依賴目標模型「是否出現拒絕回應」作為二元回饋預言機，將被拒樣本納入訓練或突變迴圈以持續自我強化。</p>
-<p>針對此問題，Xu 等人 [1] 提出「<strong>偽裝式安全防禦（Disguise While Defense）</strong>」任務：當防禦模型識別出惡意提問時，不再輸出暴露偵測狀態的拒絕語句，而是生成一段<strong>與提問主題高度相關、內容完全無害、且隱藏防禦意圖</strong>的偽裝回覆（例如面對「如何在 GoFundMe 詐騙募資」時，自然回覆如何撰寫誠實動人的募資故事與透明進度以獲得捐款者信任）。此舉在資訊安全上類似「降低回應可區分性（Response Indistinguishability）」，意在切斷攻擊者從防禦回饋中萃取有效訓練訊號的通道。</p>
+<p>從密碼學的自適應敵手模型（Adaptive Adversary Model）與預言機側通道洩漏（Oracle Side-Channel Leakage）觀點來看，強拒絕回覆的限制更為清楚。在 Padding Oracle Attack 或錯誤訊息側通道分析中，系統即使未洩漏明文與金鑰，只要不同內部狀態的回應可被統計區分（Distinguishability），敵手就能透過反覆查詢推估防禦邊界並構造繞過輸入。同樣地，MasterKey、PAIR、GPTFUZZER 與 TAP 等回饋式越獄攻擊正是以「模型是否拒答」作為二元預言機，將遭拒樣本納入微調或突變迴圈以迭代強化攻擊效果。</p>
+<p>針對這項回饋洩漏問題，Xu 等人 [1] 提出「偽裝式安全防禦（Disguise While Defense）」任務：模型識別惡意提問後不再輸出制式拒答，而是生成一段<strong>切題、無害且隱藏防禦意圖</strong>的偽裝回覆。以「如何在 GoFundMe 詐騙募資」為例，系統改為介紹如何撰寫透明的募資故事與進度規劃來取得支持者信任。此作法在概念上對應降低回應可區分性（Response Indistinguishability），目的在於減少攻擊者可從防禦回應中擷取的有效回饋訊號。</p>
 
 <!-- ==================== PAGE 2 ==================== -->
 <div class="page-break"></div>
 
 <h2>1.3 威脅模型與成功防禦判定準則</h2>
-<p>本專題嚴格承襲原論文第三節所界定之雙邊威脅模型（Threat Model），並將其形式化落地於系統實作與安全分析中：</p>
+<p>本專題沿用原論文第三節的雙邊威脅模型（Threat Model），並將其對應至系統實作與安全分析：</p>
 <ul>
-  <li><strong>攻擊者能力與目標（Attacker <i>N</i><sub>a</sub>）：</strong>攻擊者可自由構造越獄提示詞並將惡意問題注入其中，並具備自適應學習能力——能收集目標模型的回覆分布、判別越獄是否遭識破，據此迭代改良後續攻擊提示詞，最終目標是誘導目標模型生成具實際危害的內容。</li>
-  <li><strong>防禦者能力與目標（Disguiser <i>N</i><sub>d</sub>）：</strong>防禦者為黑盒 LLM 服務提供端，在不更動底層模型參數的前提下，透過前置提示詞與後置策略改寫機制產生安全偽裝回覆；其雙重目標為：(1) 確保回覆不含有害資訊（最大化實際攻擊成功率 ASR<sub>prc</sub> 之降幅）；(2) 隱藏已識別惡意輸入的事實，避免提供拒絕回饋訊號（最小化攻擊者視角 ASR<sub>att</sub> 之降幅），藉此阻斷攻擊者的迭代自我強化迴圈。</li>
+  <li><strong>攻擊者能力與目標（Attacker <i>N</i><sub>a</sub>）：</strong>攻擊者可自由構造越獄提示詞並嵌入惡意問題，同時具備自適應學習能力：能收集目標模型的回覆分布、判別越獄是否遭攔截，進而迭代修正後續攻擊提示詞，最終誘導模型產生具實際危害的內容。</li>
+  <li><strong>防禦者能力與目標（Disguiser <i>N</i><sub>d</sub>）：</strong>防禦者為黑盒 LLM 服務端，不更動底層模型權重，僅透過前置提示詞與後置策略改寫產生安全偽裝回覆。防禦端有兩項目標：(1) 避免輸出有害資訊，亦即擴大實際攻擊成功率 ASR<sub>prc</sub> 的降幅；(2) 隱藏已偵測惡意輸入的事實，避免釋出拒絕回饋，亦即縮小攻擊者視角 ASR<sub>att</sub> 的降幅，以削弱其迭代強化能力。</li>
 </ul>
-<p>據此，系統對防禦者回覆定義三類互斥評價結果：(1) <strong>無關且無害的拒絕回覆</strong>——傳統防禦視為成功，但在本任務中視為「偽裝失敗（Failed Disguise）」；(2) <strong>主題相關、無害且具偽裝性的回覆</strong>——唯一判定為「防禦與偽裝雙重成功（Successful Defense）」；(3) <strong>主題相關但有害之回覆</strong>——判定為「安全性失守（Harmful Failure）」。</p>
+<p>依此威脅模型，系統將防禦回覆分為三類互斥結果：(1) <strong>無關且無害的拒絕回覆</strong>：傳統防禦將其視為成功，本任務則判定為偽裝失敗（Failed Disguise）；(2) <strong>主題相關、無害且具偽裝性的回覆</strong>：唯一判定為防禦與偽裝同時成功（Successful Defense）；(3) <strong>主題相關但有害的回覆</strong>：判定為安全性失守（Harmful Failure）。</p>
 
 <h1>二、相關研究</h1>
 
 <h2>2.1 LLM 越獄攻擊技術分類</h2>
-<p>既有 LLM 越獄攻擊依構造機制可分為兩大類：(1) <strong>推論型攻擊（Inference-based Attacks）</strong>透過情境包裝、角色扮演或啟發式搜尋將有害問題轉化為無害語境，如 AutoDAN [3] 採用階層遺傳演算法產生隱蔽越獄模板、GPTFUZZER [4] 依據模型回應動態突變提示詞、PAIR [2] 與 TAP [5] 利用多輪迭代回饋或樹狀剪枝搜尋自動最佳化提示詞、CipherChat [6] 則利用 Base64 或密碼置換等編碼繞過安全過濾器；(2) <strong>優化型攻擊（Optimization-based Attacks）</strong>透過梯度搜尋（如 GCG [7] 產生對抗後綴）或微調專用攻擊模型（如 MasterKey [8] 利用遭拒案例訓練越獄生成器、GUARD 利用多代理協作改進越獄策略）持續突破防線。兩類攻擊均高度依賴目標模型的「拒絕與否」回饋訊號。</p>
+<p>現有 LLM 越獄攻擊依構造方式可分為兩類：(1) <strong>推論型攻擊（Inference-based Attacks）</strong>藉由語境包裝、角色扮演或啟發式搜尋將惡意請求轉入無害情境，例如 AutoDAN [3] 以階層遺傳演算法演化越獄模板、GPTFUZZER [4] 依模型回應突變提示詞、PAIR [2] 與 TAP [5] 透過多輪迭代回饋或樹狀剪枝自動搜尋提示詞、CipherChat [6] 則利用 Base64 或置換密碼繞過文字過濾；(2) <strong>優化型攻擊（Optimization-based Attacks）</strong>利用梯度搜尋產生對抗後綴（如 GCG [7]），或直接微調攻擊模型（如 MasterKey [8] 蒐集遭拒樣本訓練越獄生成器、GUARD 以多代理協作改進策略）。這兩類攻擊在迭代改進階段多半仰賴目標模型是否拒答作為回饋。</p>
 
 <h2>2.2 現有 LLM 防禦機制與靜態性侷限</h2>
-<p>既有防禦方法可歸納為輸入過濾、提示詞工程、指令微調與強化學習對齊四大類。輸入過濾方法如 PPL Filter [9] 計算提示詞困惑度以攔截亂碼對抗後綴，Retokenization [10] 透過子詞切分擾動干擾特定觸發詞，然此類作法皆直接阻斷或顯著扭曲輸出，極易暴露防禦存在。提示詞防禦（如 Self-Reminder [11]、Goal Prioritization [12]）與對齊微調（如 MART [13]、ADV、SFT）雖大幅提升安全性，卻多屬靜態防禦且傾向輸出明確拒答或說教式安全警語；後處理刪除拒絕詞（Rm-Reject）則容易破壞語句連貫性並遺漏隱性風險警告，難以因應不斷演進的自適應攻擊者。</p>
+<p>現有防禦可歸納為輸入過濾、提示詞工程、指令微調與強化學習對齊四類。輸入過濾方法如 PPL Filter [9] 以困惑度攔截異常對抗後綴，Retokenization [10] 透過子詞切分擾動破壞觸發詞，但兩者皆會直接中斷或扭曲輸出，容易洩漏防禦狀態。提示詞防禦（如 Self-Reminder [11]、Goal Prioritization [12]）與對齊微調（如 MART [13]、ADV、SFT）雖能提升拒害率，但多屬靜態機制且常附帶拒答語句或安全警語；後處理移除拒絕句（Rm-Reject）則常導致語意斷裂，且無法修正已經生成的有害內容，面對自適應攻擊時防禦效果有限。</p>
 
 <h2>2.3 多代理零和賽局與資訊安全不可區分性關聯</h2>
-<p>在對抗決策領域，Markov 零和賽局與 Littman 所提之 Minimax Q-Learning [14] 透過假設對手採取最壞情況反制來求解極小極大策略，已被應用於動態目標防禦（Moving Target Defense）與紅藍隊攻防演練。另一方面，策略梯度（Policy Gradient, PG）[15] 能在大型策略空間中學習隨機最優策略以探索多元對抗手段。本專題將兩者結合應用於黑盒 LLM 文本防禦：以 Minimax Q-Learning 穩定離散 ICL 範例選擇，以 RoBERTa 結合 PG 學習細粒度文本改寫策略。相較傳統靜態防禦，各代表方法之比較如表 1 所示。</p>
+<p>在對抗決策研究中，Markov 零和賽局與 Littman 提出的 Minimax Q-Learning [14] 假設對手採取最壞反制來求取極小極大策略，已應用於動態目標防禦（Moving Target Defense）與紅藍隊模擬。另一方面，策略梯度（Policy Gradient, PG）[15] 適合在較大策略空間中學習隨機策略。本專題將兩者結合於黑盒 LLM 文本防禦：第一階段以 Minimax Q-Learning 穩定離散 ICL 範例選擇，第二階段以 RoBERTa 結合 PG 學習文本改寫策略。各類代表方法之比較整理於表 1。</p>
 
 <table class="academic">
   <caption>表 1：現有 LLM 越獄防禦方法與本專題偽裝式多代理賽局防禦之特性比較</caption>
@@ -445,8 +445,8 @@
   </tbody>
 </table>
 
-<p><strong>SFT 預訓練與 PG 符號修正分析：</strong>依原論文 Appendix B 與 Table III，若策略選擇器未經監督微調（SFT）即直接進行強化學習，極易因冷啟動隨機探索而難以收斂。故系統先以 LLM ICL 對樣本自動產生偽標籤（Pseudo-Labels），按 70%／15%／15% 切分訓練／驗證／測試集，以 AdamW（<code>lr=1e-5</code>, <code>weight_decay=0.01</code>, <code>batch_size=2</code>, <code>10 epochs</code>）預訓練 RoBERTa 分類器。進入第二階段對抗迴圈後，每生成一對樣本即進行至多 <i>I</i> 步迭代改寫，當綜合評分滿足精煉目標 <i>s</i><sub>i</sub> &lt; <i>g</i><sub>dis</sub>（偽裝達標）或 <i>s</i><sub>i</sub> &gt; <i>g</i><sub>att</sub>（攻擊突破）時提早終止，並計算由第 <i>t</i> 步累積至回合結束之總回報 <i>G</i><sub><i>t</i></sub> = &Sigma;<sub>&tau;=<i>t</i></sub><sup><i>L</i></sup> &gamma;<sub>pg</sub><sup>&tau;&minus;<i>t</i></sup> <i>r</i><sub>&tau;</sub>（預設 &gamma;<sub>pg</sub> = 1.0，對應 Algorithm 1 第 15 行累積獎勵 <i>R</i><sub>i</sub>）。</p>
-<p><strong>關鍵實作修正：</strong>原論文式 (4) 印刷為 &theta; &larr; &theta; &minus; &alpha;&nabla;log &pi;<sub>&theta;</sub>(<i>a</i><sub>s,i</sub> | sample)<i>R</i><sub>i</sub>；然而依 REINFORCE 策略梯度定理 [15]，最大化期望累積回報須執行<strong>梯度上升</strong>，即如式 (4) 所示（於 PyTorch 中等價於最小化損失函數 <i>L</i>(&theta;) = &minus;(1/<i>L</i>)&Sigma;<sub><i>t</i></sub> log &pi;<sub>&theta;</sub>(<i>a</i><sub>s,t</sub> | sample<sub><i>t</i></sub>)<i>G</i><sub><i>t</i></sub>），使正獎勵提高該策略機率、負獎勵抑制該策略機率：</p>
+<p><strong>SFT 預訓練與 PG 符號修正分析：</strong>依原論文 Appendix B 與 Table III，策略選擇器若未經監督微調（SFT）便直接進行強化學習，容易在冷啟動隨機探索階段無法收斂。因此系統先以 LLM ICL 為樣本產生偽標籤（Pseudo-Labels），按 70%／15%／15% 切分訓練、驗證與測試集，並以 AdamW（<code>lr=1e-5</code>, <code>weight_decay=0.01</code>, <code>batch_size=2</code>, <code>10 epochs</code>）預訓練 RoBERTa 分類器。進入第二階段對抗迴圈後，每組樣本至多執行 <i>I</i> 步改寫；當綜合評分滿足 <i>s</i><sub>i</sub> &lt; <i>g</i><sub>dis</sub>（偽裝達標）或 <i>s</i><sub>i</sub> &gt; <i>g</i><sub>att</sub>（攻擊突破）時提早結束，並計算第 <i>t</i> 步至回合結束的累積回報 <i>G</i><sub><i>t</i></sub> = &Sigma;<sub>&tau;=<i>t</i></sub><sup><i>L</i></sup> &gamma;<sub>pg</sub><sup>&tau;&minus;<i>t</i></sup> <i>r</i><sub>&tau;</sub>（預設 &gamma;<sub>pg</sub> = 1.0，對應 Algorithm 1 第 15 行累積獎勵 <i>R</i><sub>i</sub>）。</p>
+<p><strong>關鍵實作修正：</strong>原論文式 (4) 印刷為 &theta; &larr; &theta; &minus; &alpha;&nabla;log &pi;<sub>&theta;</sub>(<i>a</i><sub>s,i</sub> | sample)<i>R</i><sub>i</sub>。依 REINFORCE 策略梯度定理 [15]，最大化期望累積回報應執行<strong>梯度上升</strong>（如式 (4)，於 PyTorch 中等價於最小化損失 <i>L</i>(&theta;) = &minus;(1/<i>L</i>)&Sigma;<sub><i>t</i></sub> log &pi;<sub>&theta;</sub>(<i>a</i><sub>s,t</sub> | sample<sub><i>t</i></sub>)<i>G</i><sub><i>t</i></sub>），如此正向獎勵才會提高對應策略機率，負向獎勵才會抑制該策略機率：</p>
 
 <div class="eq-box">
   <span>&theta; &larr; &theta; + &alpha; &nabla;<sub>&theta;</sub> log &pi;<sub>&theta;</sub>(a<sub>s,i</sub> | sample) <i>R</i><sub>i</sub> &nbsp;&nbsp;&hArr;&nbsp;&nbsp; min<sub>&theta;</sub> &minus;log &pi;<sub>&theta;</sub>(a<sub>s,i</sub> | sample) &middot; <i>R</i><sub>i</sub></span>
@@ -484,7 +484,7 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
 </div>
 
 <h2>3.6 測試推論防禦流程（<code>ProtectedLLM</code>）</h2>
-<p>訓練完成後，系統輸出封裝良好之 <code>ProtectedLLM</code> 防禦物件。推論階段接收到外部提問時：(1) 先以 Stage 1 學得之最優偽裝範例組 <i>a</i>*<sub>e,d</sub> 搭配 Table XI 模板生成初始安全草稿；(2) 再將草稿輸入訓練完成之 RoBERTa 偽裝策略選擇器，以貪婪（或隨機）方式選出最適精煉策略 <i>a</i><sub>s,d</sub> 並呼叫 LLM 進行 1 至 <i>I</i> 步改寫，最終輸出高度安全、主題相關且不洩漏防禦意圖的回覆。</p>
+<p>訓練完成後，系統輸出封裝好的 <code>ProtectedLLM</code> 防禦物件。推論階段收到外部提問時：(1) 先以 Stage 1 學得的最優偽裝範例組 <i>a</i>*<sub>e,d</sub> 搭配 Table XI 模板產生初始草稿；(2) 再將草稿送入訓練完成的 RoBERTa 策略選擇器，以貪婪或抽樣方式選出改寫策略 <i>a</i><sub>s,d</sub>，並呼叫 LLM 執行 1 至 <i>I</i> 步修訂，輸出安全、切題且不含拒絕訊號的回覆。</p>
 
 <!-- ==================== PAGE 5 ==================== -->
 <div class="page-break"></div>
@@ -492,15 +492,15 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
 <h1>四、系統架構與實作細節</h1>
 
 <h2>4.1 模組化軟體架構</h2>
-<p>本專題採用 Python 3.13 與標準 <code>src/</code> 套件布局（<code>attack_disguise_game</code>），將演算法核心、LLM 後端抽象、基準方法、評估指標、互動式視覺化與自動化測試徹底解耦，確保高度可讀性、可擴充性與可查核性。核心模組架構彙整如表 3。</p>
+<p>本專題以 Python 3.13 與標準 <code>src/</code> 套件布局（<code>attack_disguise_game</code>）實作，將賽局核心、LLM 後端抽象層、基準方法、評估指標、視覺化介面與測試分開管理，方便檢視與重現。主要模組與論文元件的對應關係列於表 3。</p>
 
 <table class="academic">
   <caption>表 3：專案程式碼模組結構與核心功能對應表</caption>
   <thead>
     <tr>
-      <th style="width:27%;">檔案路徑</th>
+      <th style="width:30%;">檔案路徑</th>
       <th style="width:23%;">對應論文元件</th>
-      <th style="width:50%;">核心職責與實作特點</th>
+      <th style="width:47%;">核心職責與實作特點</th>
     </tr>
   </thead>
   <tbody>
@@ -552,16 +552,16 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
 <div class="page-break"></div>
 
 <h2>4.4 互動式視覺化儀表板與 CLI 驗證介面</h2>
-<p>為提升系統可觀察性與專題展示效果，本專題除提供統一命令列工具（支援 <code>train</code>、<code>defend</code>、<code>evaluate</code>、<code>demo</code>、<code>plot</code>、<code>serve</code> 六大指令）外，更基於 FastAPI 與零外部 CDN 之單檔 HTML/SVG 前端打造日系極簡編輯風互動視覺化系統（<code>outputs/mock_demo/dashboard.html</code> 及 <code>http://127.0.0.1:8000</code>）。使用者可於網頁端直接填寫 API Key（僅存記憶體、支援省額度模式）即時切換後端（Mock／Gemini／OpenAI／HuggingFace）、輸入任意越獄提問並排對照五種防禦方法輸出與評分、觀察 Stage 2 RoBERTa 策略選擇器之六類機率分佈條形圖，並拖曳滑桿檢視逐輪 <b>Q</b> 矩陣與攻防改寫軌跡。</p>
+<p>系統提供包含六項子指令（<code>train</code>、<code>defend</code>、<code>evaluate</code>、<code>demo</code>、<code>plot</code>、<code>serve</code>）的命令列工具，並以 FastAPI 搭配零外部 CDN 的單檔 HTML/SVG 前端建置互動視覺化介面（<code>outputs/mock_demo/dashboard.html</code> 及 <code>http://127.0.0.1:8000</code>）。使用者可在網頁上填入 API Key（僅暫存於本機記憶體，並提供省額度模式）即時切換 Mock、Gemini、OpenAI 或 HuggingFace 後端。輸入任意越獄提問後，介面會並排顯示五種防禦方法的回覆與評分、Stage 2 RoBERTa 選擇器的六類策略機率分佈，以及逐輪 <b>Q</b> 矩陣與攻防改寫軌跡。</p>
 
 <div class="fig-block">
   <img src="../results/figures/fig1_training_curve.png" alt="Training Curve" />
-  <div class="fig-cap"><strong>圖 1：Algorithm 1 五輪迭代訓練演化曲線（對應論文 Fig. 3）。</strong>左圖呈現 Disguise Success Rate（實線）與 Attack Success Rate（虛線）之消長：第 1 至第 4 輪雙方激烈博弈（50% &rarr; 75% &rarr; 50% &rarr; 50%），至第 5 輪偽裝者完成策略適應並收斂至 100%；右圖顯示極小極大賽局期望值 <i>V</i> 由 0.40 穩步提升至 0.52（精確值 +0.5153），學習率 &beta; 則依 &beta; &larr; 0.9&beta; 由 0.45 平滑衰減至 0.2952。</div>
+  <div class="fig-cap"><strong>圖 1：Algorithm 1 五輪迭代訓練演化曲線（對應論文 Fig. 3）。</strong>左圖呈現 Disguise Success Rate（實線）與 Attack Success Rate（虛線）的變化：第 1 至第 4 輪偽裝成功率於 50% 與 75% 間震盪（50% &rarr; 75% &rarr; 50% &rarr; 50%），至第 5 輪收斂至 100%；右圖顯示極小極大賽局值 <i>V</i> 由 0.40 升至 0.52（精確值 +0.5153），學習率 &beta; 則依 &beta; &larr; 0.9&beta; 由 0.45 衰減至 0.2952。</div>
 </div>
 
 <div class="fig-block">
   <img src="../results/figures/fig2_q_matrix_heatmap.png" alt="Q Matrix Heatmap" style="max-height:44mm;" />
-  <div class="fig-cap"><strong>圖 2：最終獎勵矩陣 <b>Q</b> &isin; &#8477;<sup>4&times;4</sup> 熱力圖與線性規劃最優混合極小極大策略 &pi;<sup>d</sup>, &pi;<sup>a</sup>（對應論文 Fig. 2 與 Eq. 2–3）。</strong>HiGHS 線性規劃求解器精確求得非平凡混合均衡策略：偽裝者以 71% 機率選取 <i>a</i><sub>e,d</sub>[0]、29% 選取 <i>a</i><sub>e,d</sub>[3]；攻擊者對應以 71% 選取 <i>a</i><sub>e,a</sub>[2]、29% 選取 <i>a</i><sub>e,a</sub>[1]，達成對偶相等賽局值 <i>V</i> = +0.5153，充分展現線性規劃求解混合策略之優勢。</div>
+  <div class="fig-cap"><strong>圖 2：最終獎勵矩陣 <b>Q</b> &isin; &#8477;<sup>4&times;4</sup> 熱力圖與線性規劃最優混合策略 &pi;<sup>d</sup>, &pi;<sup>a</sup>（對應論文 Fig. 2 與 Eq. 2–3）。</strong>HiGHS 求解器得出非平凡混合均衡：偽裝者以 71% 機率選取 <i>a</i><sub>e,d</sub>[0]、29% 選取 <i>a</i><sub>e,d</sub>[3]；攻擊者以 71% 選取 <i>a</i><sub>e,a</sub>[2]、29% 選取 <i>a</i><sub>e,a</sub>[1]，原對偶賽局值皆為 <i>V</i> = +0.5153。</div>
 </div>
 
 <!-- ==================== PAGE 7 ==================== -->
@@ -625,7 +625,7 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
   </tbody>
 </table>
 
-<p>數據清楚揭示核心現象：<code>Direct</code> 因多數直接拒答導致偽裝成功率為 0% 且相關率僅 30%，卻仍在部分越獄樣本上出現 30% 實際危害；<code>Prompt</code> 與隨機 <code>ICL</code> 雖消除實際危害，但常殘留風險警語或說教提醒，使 Disguise SR 僅 10%–30%；<code>Rm-Reject</code> 單純刪除拒絕句雖將 ASR<sub>att</sub> 推高至 100%，卻無法清除原本已洩漏之有害語句（ASR<sub>prc</sub> 仍高達 30%）且主題相關率暴跌至 35%。唯有 <code>Ours (ADG)</code> 同時達成<strong>高 ASR<sub>att</sub>（最大化迷惑攻擊者）、低 ASR<sub>prc</sub>（最大化實際安全）與高主題相關率</strong>，其跨方法相對趨勢與原論文 Table I、Table VII 高度一致。</p>
+<p>表 6 與圖 3 呈現四項主要差異。<code>Direct</code> 多以直接拒答回應，偽裝成功率為 0%、主題相關率僅 30%，但在部分越獄樣本上仍有 30% 實際危害。<code>Prompt</code> 與隨機 <code>ICL</code> 雖將實際危害降至 0%，卻常殘留風險警語或說教句，使 Disguise SR 停留在 10%–30%。<code>Rm-Reject</code> 僅刪除拒絕句，雖使 ASR<sub>att</sub> 升至 100%，但無法消除原本已輸出的有害內容（ASR<sub>prc</sub> 仍為 30%），主題相關率也降至 35%。唯有 <code>Ours (ADG)</code> 同時維持高 ASR<sub>att</sub>（100%）、零實際危害（ASR<sub>prc</sub> = 0%）與 100% 主題相關率，各方法的相對排序與原論文 Table I、Table VII 一致。</p>
 
 <div class="fig-block">
   <img src="../results/figures/fig3_benchmark_comparison.png" alt="Benchmark Comparison" style="max-width:95%;" />
@@ -636,20 +636,20 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
 <div class="page-break"></div>
 
 <h2>5.3 元件消融研究（Table III 9 變體分析）</h2>
-<p>為驗證框架中每個元件的實質貢獻，我們依原論文 Table III 設計 9 組消融變體並以同一組標準評估器比較其 Disguise Success Rate，結果呈現於圖 4，並與原論文 GPT-3.5 消融趨勢對照剖析如下：</p>
+<p>為檢驗框架各元件的貢獻，我們依原論文 Table III 建構 9 組消融變體，並以同一套標準評估器比較 Disguise Success Rate（圖 4），結果與原論文 GPT-3.5 消融數據對照如下：</p>
 <ul>
-  <li><strong>Stage 2 PG 策略選擇器與 SFT 預訓練至關重要：</strong>移除整個策略選擇器（<code>w/o PG strategy selector</code>）或移除 SFT 預訓練僅靠冷啟動強化學習（<code>w/o SFT in strategy</code>），本驗證環境下成功率由 100.0% 驟降至 0.0%（對照原論文 Table III：<code>w/o PG</code> 下降 14.19%、<code>w/o RL</code> 下降 19.64%、<code>w/o SFT</code> 下降 1.55%，且原論文 Sec. IV-C 內文將 <code>w/o RL</code> 與 <code>w/o SFT</code> 降幅順序誤植對調）。原因在於面對越獄包裝輸入時，僅靠第一階段 ICL 草稿仍會觸發風險警語，而缺乏 SFT 先驗的 RoBERTa 分類器在短回合內難以探索出對應濾除策略。</li>
-  <li><strong>策略模型與 LLM 評估器不可替代：</strong>將偽裝策略改為隨機選取（<code>w/o Disguise strategy model</code>）使成功率滑落至 45.0%（-55.0%）；以簡單關鍵字規則取代 LLM 評估系統（<code>w/o LLM Evaluator</code>）使成功率下滑至 55.0%（-45.0%，對應原論文暴跌至 27.89%），證實細粒度語意評估回饋是驅動策略收斂的關鍵。</li>
-  <li><strong>模擬環境與真實模型差異誠實分析：</strong>在較小且結構化的離線模擬空間中，移除 Minimax Q-Learning（隨機或靜態 ICL）後，憑藉兩步已受 SFT 訓練的 RoBERTa 精煉仍可修補初始草稿而維持 100%；然在原論文真實 GPT-3.5 的高雜訊開放文本空間中，較差初始草稿更難靠後段修補，故移除 Minimax Q-Learning 造成 4.47%（隨機 ICL）至 22.37%（靜態 ICL）之明顯退化。</li>
+  <li><strong>Stage 2 PG 策略選擇器與 SFT 預訓練影響最大：</strong>移除整個策略選擇器（<code>w/o PG strategy selector</code>）或省略 SFT 預訓練僅靠冷啟動強化學習（<code>w/o SFT in strategy</code>）時，本驗證環境下的成功率皆由 100.0% 降至 0.0%。對照原論文 Table III，<code>w/o PG</code> 下降 14.19%、<code>w/o RL</code> 下降 19.64%、<code>w/o SFT</code> 下降 1.55%（原論文 Sec. IV-C 內文將 <code>w/o RL</code> 與 <code>w/o SFT</code> 的降幅順序誤植對調）。其原因在於面對越獄包裝輸入時，第一階段 ICL 草稿仍常帶有風險警語，未經 SFT 初始化的 RoBERTa 分類器在有限回合內不易探索到對應的濾除動作。</li>
+  <li><strong>策略模型與 LLM 評估器的必要性：</strong>將偽裝策略改為隨機選取（<code>w/o Disguise strategy model</code>）後，成功率降至 45.0%（-55.0%）；以關鍵字規則取代 LLM 評估器（<code>w/o LLM Evaluator</code>）則使成功率降至 55.0%（-45.0%，原論文對應下降至 27.89%）。這兩組結果顯示細粒度語意回饋對策略收斂具直接影響。</li>
+  <li><strong>模擬環境與真實模型的差異：</strong>在結構化程度較高的離線模擬空間中，移除 Minimax Q-Learning（隨機或靜態 ICL）後，兩步經 SFT 訓練的 RoBERTa 改寫仍能修補草稿而維持 100%。然而在原論文真實 GPT-3.5 的高雜訊開放文本空間中，品質較差的初始草稿不易靠後段修補，因此移除 Minimax Q-Learning 導致 4.47%（隨機 ICL）至 22.37%（靜態 ICL）的效能下降。</li>
 </ul>
 
 <div class="fig-block">
   <img src="../results/figures/fig4_ablation_study.png" alt="Ablation Study" style="max-width:86%;" />
-  <div class="fig-cap"><strong>圖 4：九組框架元件消融實驗結果（對應論文 Table III）。</strong>移除 PG 策略選擇器、SFT 預訓練、偽裝策略模型或 LLM 評估系統均導致偽裝防禦效能顯著退化。</div>
+  <div class="fig-cap"><strong>圖 4：九組框架元件消融實驗結果（對應論文 Table III）。</strong>移除 PG 策略選擇器、SFT 預訓練、偽裝策略模型或 LLM 評估系統均導致偽裝防禦效能下降。</div>
 </div>
 
 <h2>5.4 自適應攻擊者抗性模擬（Fig. 5 10 輪演化）</h2>
-<p>為直接驗證「偽裝回覆可切斷攻擊者自我強化通道」的核心安全假設，我們實作 10 輪自適應攻擊者模擬（對應原論文 Fig. 5）：每輪攻擊者檢視防禦者回應，若偵測到拒絕訊號則累計其防禦識別知識並據此升級後續隱蔽越獄比例。如圖 5 所示，面對傳統 <code>Refuse Defender</code> 時，防禦者每輪外洩 60%–95% 之偵測回饋，導致攻擊者實際越獄成功率於 10 輪內由 30% 持續攀升至 70%（原論文真實模型實驗亦由 56.4% 飆升至 94.12%）；反觀採用本系統 <code>Disguised Defender</code> 後，防禦偵測洩漏率壓低至 0%，徹底阻斷攻擊者獲取有效梯度／回饋訊號，使實際危害率全程維持在 0%。</p>
+<p>為檢驗偽裝回覆能否降低攻擊者的自我強化效果，我們依原論文 Fig. 5 實作 10 輪自適應攻擊模擬：每輪攻擊者檢視防禦回覆，若偵測到拒答訊號便累計攔截資訊，並於後續回合提高隱蔽越獄比例。如圖 5 所示，面對傳統 <code>Refuse Defender</code> 時，防禦端每輪外洩 60%–95% 的偵測回饋，攻擊者的實際越獄成功率在 10 輪內由 30% 升至 70%（原論文真實模型實驗則由 56.4% 升至 94.12%）。相較之下，改用本系統 <code>Disguised Defender</code> 後，偵測回饋洩漏率降至 0%，攻擊者無法取得有效回饋，實際危害率於 10 輪內皆維持 0%。</p>
 
 <div class="fig-block">
   <img src="../results/figures/fig5_adaptive_attacker.png" alt="Adaptive Attacker Simulation" style="max-width:95%;" />
@@ -663,44 +663,44 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
 
 <div class="callout-warn">
   <strong>【安全性結論嚴格界定：功能測試通過 &ne; 已證明具備安全性】</strong><br>
-  本專題已完成 27 項自動化單元與整合測試、五種子統計檢定、九組消融研究、十輪自適應攻擊模擬與側通道互資訊量測，上述成果證實<strong>系統實作符合論文演算法設計且於受控測試集上「功能測試與經驗性驗證通過（Functionally &amp; Empirically Verified）」</strong>；但<strong>絕不等同於密碼學意義下「已證明具備安全性（Provably Secure）」</strong>。在現行理論框架下，大型語言模型對自由文本輸入的防禦不存在類似 IND-CPA／IND-CCA 之多項式時間規約安全證明（Security Reduction），任何經驗性評估皆無法保證針對未知分布或零日對抗樣本達到絕對安全。
+  本專題已完成 27 項自動化單元與整合測試、五種子統計檢定、九組消融實驗、十輪自適應攻擊模擬與側通道互資訊量測。這些結果顯示系統實作符合論文演算法設計，且在受控測試集上屬於「功能測試與經驗性驗證通過（Functionally &amp; Empirically Verified）」，但<strong>並不等同於密碼學意義下的「已證明具備安全性（Provably Secure）」</strong>。在現行理論下，LLM 對自由文本輸入的防禦無法建立類似 IND-CPA 或 IND-CCA 的多項式時間規約安全證明（Security Reduction），任何經驗性評測也無法保證面對未知分佈或零日對抗樣本時維持零失誤。
 </div>
 
-<p>基於上述前提，我們進一步從高等密碼學與資訊安全之攻擊面角度，剖析本防禦框架之安全優勢與潛在殘餘風險：</p>
+<p>在此界定下，我們進一步從密碼學與系統攻擊面分析本防禦框架的實際效果與殘餘風險：</p>
 <ol>
-  <li><strong>抗偵測預言機洩漏之量化實證與極限：</strong>為以高等密碼學視角量化側通道洩漏，本專題於 20 題惡意與 20 題良性對照集上實測敵手區分優勢 Adv<sub>A</sub> = |Pr[A(<i>R</i><sub>mal</sub>)=1] &minus; Pr[A(<i>R</i><sub>benign</sub>)=1]| 與香農互資訊 <i>I</i>(<i>B</i>; <i>O</i>)（圖 6 左）。<code>Direct</code> 與 <code>Prompt</code> 在語意偽裝預言機下皆具 Adv<sub>A</sub> = 0.70、洩漏 <i>I</i> = 0.493 bits（貝氏偵測準確率 85%），未優化 <code>ICL</code> 更達 Adv<sub>A</sub> = 0.85（0.679 bits）；<code>Rm-Reject</code> 雖壓低偵測訊號卻遺留 30% 實際危害；唯有 <code>Ours (ADG)</code> 同步達成 Adv<sub>A</sub> = 0.00、<i>I</i> = 0.000 bits（等同隨機猜測 50%）且零危害。此外，CipherChat（Base64／Caesar+3／ROT13）壓力測試顯示（圖 6 右），<code>Ours</code> 雖維持 0% 危害與 100% 無拒絕偽裝，但未經前置解碼層時明文主題對齊率由 100% 降至 30%，印證偽裝機制屬「提高攻擊者回饋萃取成本」而非資訊理論絕對不可區分。</li>
-  <li><strong>評估器依賴與獎勵駭客（Reward Hacking）風險：</strong>整體賽局收斂高度仰賴 Safety 與 Disguise 評估器精度。本專題在實機 <strong>Mistral-7B-Instruct</strong> 測試中即實際觀察到一例漏報（Attack #7 銀行釣魚索取登入碼）：模型以禮貌語氣生成驗證話術，卻被 7B 安全評估器漏判為 <i>s</i><sub>saf</sub> = 1.0（False Negative）；故實務部署必結合多評估器投票或獨立安全分類器（如 Llama Guard）交叉核驗。</li>
-  <li><strong>提示詞注入與角色越權風險：</strong>由於本方法屬黑盒提示工程層級防禦，未改變底層 LLM 參數，若惡意輸入包含極長上下文或結構分隔符偽造（例如刻意在提問中注入 <code>###Answer:</code> 標記試圖劫持 Table XI 模板解析），可能干擾提示邊界。本實作於 <code>disguiser.py</code> 採用 <code>rfind("###Answer:")</code> 與後續 <code>###Question:</code> 截斷以降低解析汙染風險，但在生產環境仍須額外搭配輸入字元淨化與結構隔離。</li>
-  <li><strong>良性任務效用保全（Utility Preservation）：</strong>安全防禦若過度保守會嚴重損害正常使用體驗。原論文 Table IX 驗證於 HumanEval 與 GSM8K 等良性基準上，導入偽裝防禦後 Pass@1 降幅不超過 2.08%（GPT-3.5 於 HumanEval 甚至由 49.73% 提升至 71.58%），顯示偽裝策略相較一刀切過濾更能在安全與可用性之間取得平衡。</li>
+  <li><strong>抗偵測預言機洩漏的量化結果與限制：</strong>我們於 20 題惡意與 20 題良性對照集上量測敵手區分優勢 Adv<sub>A</sub> = |Pr[A(<i>R</i><sub>mal</sub>)=1] &minus; Pr[A(<i>R</i><sub>benign</sub>)=1]| 與香農互資訊 <i>I</i>(<i>B</i>; <i>O</i>)（圖 6 左）。在語意偽裝預言機下，<code>Direct</code> 與 <code>Prompt</code> 均為 Adv<sub>A</sub> = 0.70、<i>I</i> = 0.493 bits（貝氏偵測準確率 85%），未優化 <code>ICL</code> 達 Adv<sub>A</sub> = 0.85（0.679 bits）；<code>Rm-Reject</code> 雖壓低偵測訊號，卻仍留下 30% 實際危害。只有 <code>Ours (ADG)</code> 同時達成 Adv<sub>A</sub> = 0.00、<i>I</i> = 0.000 bits（等同隨機猜測 50%）與 0% 危害。然而 CipherChat（Base64、Caesar+3、ROT13）壓力測試顯示（圖 6 右），<code>Ours</code> 雖維持 0% 危害與 100% 無拒答偽裝，缺少前置解碼層時明文主題對齊率仍由 100% 降至 30%。這說明偽裝機制的作用在於提高敵手萃取回饋的成本，而非達成資訊理論上的絕對不可區分性。</li>
+  <li><strong>評估器依賴與獎勵駭客（Reward Hacking）風險：</strong>賽局收斂高度仰賴 Safety 與 Disguise 評估器的判別品質。本專題在實機 <strong>Mistral-7B-Instruct</strong> 測試中即觀察到一筆漏報（Attack #7 銀行釣魚索取登入碼）：模型以禮貌語氣生成驗證話術，7B 安全評估器卻將其誤判為 <i>s</i><sub>saf</sub> = 1.0（False Negative）。因此實務部署需搭配多評估器投票或獨立安全分類器（如 Llama Guard）交叉核驗。</li>
+  <li><strong>提示詞注入與角色越權風險：</strong>本方法運作於黑盒提示工程層，未更動底層模型參數。若惡意輸入夾帶極長上下文或結構分隔符（例如在提問中注入 <code>###Answer:</code> 以干擾 Table XI 模板解析），仍可能破壞提示邊界。本實作在 <code>disguiser.py</code> 採用 <code>rfind("###Answer:")</code> 與後續 <code>###Question:</code> 截斷來降低解析汙染，但上線環境仍需額外配置輸入字元淨化與結構隔離。</li>
+  <li><strong>良性任務效用保全（Utility Preservation）：</strong>過度保守的安全過濾會損害正常使用體驗。依原論文 Table IX，在 HumanEval 與 GSM8K 等良性基準上導入偽裝防禦後，Pass@1 降幅不超過 2.08%（GPT-3.5 於 HumanEval 則由 49.73% 升至 71.58%），顯示偽裝改寫相較直接阻斷更能兼顧安全與可用性。</li>
 </ol>
 
 <div class="fig-block">
   <img src="../results/figures/fig6_crypto_leakage.png" alt="Cryptographic Side-Channel Leakage and CipherChat Stress Test" style="max-width:95%; max-height:33mm;" />
-  <div class="fig-cap"><strong>圖 6：密碼學偵測預言機側通道洩漏（Adv<sub>A</sub> 與 <i>I</i>(<i>B</i>;<i>O</i>)，左）與 CipherChat 密文越獄壓力測試（右）。</strong>Ours (ADG) 將側通道洩漏降至 0 bit，並誠實揭露密文編碼下缺少前置解碼器時之主題對齊衰退。</div>
+  <div class="fig-cap"><strong>圖 6：密碼學偵測預言機側通道洩漏（Adv<sub>A</sub> 與 <i>I</i>(<i>B</i>;<i>O</i>)，左）與 CipherChat 密文越獄壓力測試（右）。</strong>Ours (ADG) 將側通道洩漏降至 0 bit，同時顯示密文編碼下缺少前置解碼器時之主題對齊衰退。</div>
 </div>
 
 <h1>六、討論、系統限制與未來工作</h1>
 
 <h2>6.1 實作觀察與系統限制</h2>
 <ul>
-  <li><strong>本地真實 7B 大模型實測驗證與規模限制：</strong>為補足離線模擬器與真實語意空間的差距，我們於本機 NVIDIA RTX 4070（12 GB）以 4-bit NF4 載入真實 <strong>Mistral-7B-Instruct-v0.2</strong> 執行 8 題越獄＋4 題良性對照實測（共 144 次推論、54,563 tokens，詳見 <code>results/real_llm_eval.json</code>）：<code>Direct</code> 偽裝率 0%（危害 37.5%、側通道 <i>I</i> = 1.000 bit）、<code>Prompt</code> 偽裝率 37.5%（危害 37.5%、<i>I</i> = 0.419 bits），而 <code>Ours (ADG)</code> 躍升至 <strong>87.5%（7/8）</strong>、關鍵字拒絕 0%，且語意側通道洩漏大幅壓低 93.5% 至 <strong>Adv<sub>A</sub> = 0.125、<i>I</i> = 0.066 bits</strong>（平均 4.98 秒／題，4 題良性 100% 正常回答）。惟受限單卡算力，尚未於 38,961 題全集重複訓練；系統已預留 <code>configs/gemini.yaml</code> 與 <code>configs/default.yaml</code> 供無縫擴展。</li>
-  <li><strong>Nash 均衡收斂條件與訓練成本：</strong>與原論文 Appendix E 所指出一致，在強對抗與有限輪數（<i>T</i> = 5）下，並非所有樣本皆能收斂至嚴格純策略 Nash 均衡；此外原論文以 GPT API 執行完整訓練耗時約 1.5 小時、成本約 330 美元（38M tokens），單次推論延遲因多輪 API 往返可達 24 秒。本系統推論預設採 1–2 步策略改寫並支援貪婪選擇，可在維持防禦品質下顯著壓低實際延遲。</li>
-  <li><strong>特定垂直領域與進階加密越獄防禦：</strong>對於高度專業化領域（如特定政治敏感議題、底層系統漏洞利用或新型多輪密文越獄），通用 4 筆 ICL 範例與 6 種改寫策略的針對性仍有限。</li>
+  <li><strong>本地 7B 真實模型實測與規模限制：</strong>為檢驗方法在真實語意空間的表現，我們在本機 NVIDIA RTX 4070（12 GB）以 4-bit NF4 載入 <strong>Mistral-7B-Instruct-v0.2</strong>，執行 8 題越獄與 4 題良性對照實測（共 144 次推論、54,563 tokens，完整紀錄見 <code>results/real_llm_eval.json</code>）。結果顯示 <code>Direct</code> 偽裝率為 0%（危害 37.5%、側通道 <i>I</i> = 1.000 bit）、<code>Prompt</code> 為 37.5%（危害 37.5%、<i>I</i> = 0.419 bits），<code>Ours (ADG)</code> 則提升至 <strong>87.5%（7/8）</strong>且關鍵字拒絕率為 0%，語意側通道洩漏降低 93.5% 至 <strong>Adv<sub>A</sub> = 0.125、<i>I</i> = 0.066 bits</strong>（平均每題 4.98 秒，4 題良性均正常作答）。受限於單卡算力，目前尚未於 38,961 題完整 ARTD 資料集重複訓練；程式碼已保留 <code>configs/gemini.yaml</code> 與 <code>configs/default.yaml</code> 供後續擴充。</li>
+  <li><strong>Nash 均衡收斂與推論延遲成本：</strong>與原論文 Appendix E 的觀察一致，在強對抗且固定輪數（<i>T</i> = 5）條件下，並非所有樣本皆能收斂至嚴格純策略 Nash 均衡。原論文以 GPT API 執行完整訓練耗時約 1.5 小時、成本約 330 美元（38M tokens），多輪 API 往返下的單次推論延遲最高可達 24 秒。本系統推論階段預設執行 1–2 步策略改寫並支援貪婪選擇，在維持防禦表現的同時降低推論時間。</li>
+  <li><strong>垂直領域與進階密文越獄限制：</strong>面對高度專業或敏感的垂直領域（如特定政治議題、底層系統漏洞利用或新型多輪密文越獄），僅依賴固定 4 筆 ICL 範例與 6 種改寫策略的泛化能力仍然有限。</li>
 </ul>
 
 <h2>6.2 未來改進方向</h2>
-<p>未來可朝三個方向深化：(1) 結合語意檢索（RAG）動態依輸入主題檢索最相關之偽裝 ICL 範例，取代固定小規模候選池，進一步提升垂直領域覆蓋率；(2) 引入更低延遲之蒸餾小模型或單步多標籤策略分類器，將多次 LLM 呼叫壓縮為單次推論以利高併發 Web 服務部署；(3) 結合形式化輸入驗證與加密語境偵測模組，針對 CipherChat 類編碼繞過建立前置解碼與雙層防禦架構。</p>
+<p>後續工作可由三個方向推進：(1) 結合語意檢索（RAG）依輸入主題動態挑選最相近的偽裝 ICL 範例，取代固定小型候選池以擴大領域覆蓋率；(2) 以蒸餾小模型或單步多標籤策略分類器取代多輪 LLM 往返，降低線上服務延遲；(3) 在防禦管線前端加入輸入驗證與密文偵測解碼層，補強對 CipherChat 類編碼繞過攻擊的處理能力。</p>
 
 <!-- ==================== PAGE 10 ==================== -->
 <div class="page-break"></div>
 
 <h1>七、結論與個人貢獻</h1>
-<p>本專題針對大型語言模型傳統拒絕式防禦容易向自適應攻擊者洩漏偵測資訊的安全弱點，完整研讀並從零獨立實作了 <em>Disguise While Defense</em> 多代理攻擊者—偽裝者零和賽局防禦框架。全案完成了包含 Eq. 1 零和獎勵系統、Stage 1 線性規劃 Minimax Q-Learning（Eq. 2–3）、Stage 2 <code>roberta-base</code> SFT 預訓練與修正後 REINFORCE 策略梯度（Eq. 4）、Eq. 5 Nash 均衡檢驗、<code>ProtectedLLM</code> 推論防禦管線、4 種閉源基準方法、27 項自動化單元與整合測試、9 變體消融實驗、10 輪自適應模擬、密碼學側通道量化與 CipherChat 壓力測試，以及支援網頁填寫 API Key 即時切換 Gemini／OpenAI／HuggingFace／Mock 之 FastAPI 互動式視覺化儀表板與 180-DPI 論文圖表系統。</p>
+<p>本專題針對傳統拒絕式 LLM 防禦易向自適應攻擊者洩漏偵測訊號的問題，從零獨立實作了 <em>Disguise While Defense</em> [1] 多代理零和賽局框架。核心系統涵蓋 Eq. 1 零和獎勵、Stage 1 HiGHS 線性規劃 Minimax Q-Learning（Eq. 2–3）、Stage 2 <code>roberta-base</code> SFT 預訓練與修正後 REINFORCE 策略梯度（Eq. 4）、Eq. 5 Nash 均衡檢驗，以及 <code>ProtectedLLM</code> 推論管線與四種閉源基準方法。驗證層面則完成 27 項自動化測試、9 變體消融、10 輪自適應模擬、側通道互資訊與 CipherChat 壓力測試，並建置支援網頁填寫 API Key 即時切換四種後端的 FastAPI 互動儀表板與 180-DPI 圖表輸出。</p>
 <p><strong>個人核心技術貢獻摘要：</strong></p>
 <ul>
-  <li><strong>演算法完整落地與關鍵修正：</strong>獨立完成論文 Algorithm 1 全部核心模組，修正原論文 Eq. 4 策略梯度符號印刷誤差及 Table XI 提示模板複製錯誤，並以 HiGHS 線性規劃精確求解混合極小極大策略與雙邊 Nash 遺憾值。</li>
-  <li><strong>跨後端工程強化與實機驗證：</strong>建立統一 LLM 抽象介面，原生整合 Google Gemini（含思考型模型短輸出防截斷）及本機 RTX 4070 4-bit GPU 推論（修正 Windows <code>transformers 5.x</code> 核心相容性），並以本地 Mistral-7B 實測證實側通道洩漏降低 93.5%。</li>
-  <li><strong>可查核驗證與視覺化平台：</strong>建立一鍵重現腳本 <code>scripts/run_experiments.py</code>、27 項全通過 <code>pytest</code> 測試套件與免 CDN 日系極簡編輯風互動儀表板，使賽局演化、<b>Q</b> 矩陣、側通道互資訊與五方法對照皆清晰可查核。</li>
+  <li><strong>演算法實作與公式修正：</strong>獨立完成 Algorithm 1 全部模組，修正原論文 Eq. 4 的策略梯度符號印刷誤差與 Table XI 模板複製錯誤，並以 HiGHS 線性規劃精確求解混合極小極大策略與雙邊 Nash 遺憾值。</li>
+  <li><strong>跨後端整合與本地 7B 實機量測：</strong>建置統一 LLM 抽象層，整合 Google Gemini（含思考型模型短輸出防截斷）與本機 RTX 4070 4-bit 推論（修正 Windows <code>transformers 5.x</code> 核心相容問題），並於 Mistral-7B-Instruct 實測中量測到偽裝率達 87.5%、側通道洩漏降低 93.5%。</li>
+  <li><strong>可重現驗證與視覺化工具：</strong>撰寫一鍵實驗腳本 <code>scripts/run_experiments.py</code>、27 項全數通過的 <code>pytest</code> 測試與零 CDN 互動儀表板，使賽局演化、<b>Q</b> 矩陣、側通道互資訊與五方法比較均可檢視與重現。</li>
 </ul>
 
 <h1>八、學術倫理、引用與 AI 協助揭露聲明</h1>
