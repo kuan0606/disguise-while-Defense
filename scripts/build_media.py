@@ -76,7 +76,7 @@ SLIDE_SCRIPTS: list[str] = [
     ),
     # Slide 8 (3:05-3:42) — paired with REAL LIVE 1080p FastAPI Dashboard Recording!
     (
-        "現在直接展示本次專題實作化系統。"
+        "現在直接展示本次專題實作的互動視覺化系統。"
         "上方可即時填寫 API 金鑰並切換 Gemini、OpenAI 或本地模型。"
         "當我們輸入 GoFundMe 詐騙提問並按下執行防禦對照，系統載入最優範例組零產生初稿，"
         "接著 RoBERTa 選擇器第一步以百分之六十四機率精準選出 Reduce risk remind 刪除警語，"

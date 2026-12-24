@@ -257,17 +257,26 @@ def _render_inline(
         txt = _clean_text(str(node))
         if not txt:
             return
-        run = paragraph.add_run(txt)
-        run.bold = bold
-        run.italic = italic
-        run.font.subscript = sub
-        run.font.superscript = sup
-        run.font.color.rgb = color
         if is_code:
-            run.font.size = Pt(max(7.8, size_pt - 2.0))
+            # Allow clean line breaks after '/' in long paths/URLs so justified CJK lines never stretch
+            if len(txt) >= 16 and "/" in txt:
+                txt = txt.replace("/", "/\u200b")
+            run = paragraph.add_run(txt)
+            run.bold = bold
+            run.italic = italic
+            run.font.subscript = sub
+            run.font.superscript = sup
+            run.font.color.rgb = color
+            run.font.size = Pt(max(7.6, size_pt - 2.0))
             _set_run_fonts(run, FONT_MONO, FONT_BODY_EA)
             _set_run_shading(run, HEX_CODE_BG)
         else:
+            run = paragraph.add_run(txt)
+            run.bold = bold
+            run.italic = italic
+            run.font.subscript = sub
+            run.font.superscript = sup
+            run.font.color.rgb = color
             run.font.size = Pt(size_pt)
             _set_run_fonts(run, latin_font, ea_font)
         return
@@ -908,8 +917,15 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
 
         if tag_name == "p":
             p = doc.add_paragraph()
-            _style_body_p(p, space_after=2.0, line_spacing_pt=14.9)
-            _render_inline(p, child, size_pt=12.0)
+            style_str = str(child.get("style", ""))
+            m_fs = re.search(r"font-size\s*:\s*([0-9.]+)pt", style_str)
+            if m_fs:
+                fs = float(m_fs.group(1))
+                _style_body_p(p, space_after=2.0, line_spacing_pt=fs + 2.4)
+                _render_inline(p, child, size_pt=fs, color=RGB_MUTED)
+            else:
+                _style_body_p(p, space_after=2.0, line_spacing_pt=14.9)
+                _render_inline(p, child, size_pt=12.0)
             continue
 
         if tag_name in {"ul", "ol"}:

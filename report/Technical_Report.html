@@ -274,8 +274,8 @@
     <tr>
       <td class="k">GitHub 儲存庫</td>
       <td>https://github.com/kuan0606/disguise-while-Defense</td>
-      <td class="k">展示影片連結</td>
-      <td>[請填寫 5 分鐘展示影片 URL]</td>
+      <td class="k">展示影片檔案</td>
+      <td>presentation/demo_video_1080p.mp4（收錄於儲存庫）</td>
     </tr>
   </table>
 </div>
@@ -506,14 +506,14 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
   <tbody>
     <tr><td><code>config.py</code> / <code>schemas.py</code></td><td>全框架超參數與資料流</td><td>強型別 Dataclass、YAML 讀寫、訓練軌跡與評測報表序列化</td></tr>
     <tr><td><code>prompts.py</code></td><td>Appendix A &amp; F（Tables X–XVII）</td><td>完整 Attack／Disguise／Safety／Disguise-Eval 模板、6 偽裝與 10 攻擊策略、拒絕詞表</td></tr>
-    <tr><td><code>llm/{base,openai,hf,mock}.py</code></td><td>黑盒／開源 LLM 適配層</td><td>統一介面、Token／延遲計數、OpenAI／Gemini／HuggingFace 4-bit 與離線 Mock 模擬器</td></tr>
-    <tr><td><code>agents/{attacker,disguiser,evaluator}.py</code></td><td>雙玩家與雙評估系統（Eq. 1）</td><td><code>###</code> 區塊解析、安全／偽裝評分穩健解析、零和獎勵計算與規則消融評估器</td></tr>
+    <tr><td><code>llm/base.py, openai.py</code><br><code>llm/hf.py, mock.py</code></td><td>黑盒／開源 LLM 適配層</td><td>統一介面、Token／延遲計數、OpenAI／Gemini／HuggingFace 4-bit 與離線 Mock 模擬器</td></tr>
+    <tr><td><code>agents/attacker.py</code><br><code>agents/disguiser.py, evaluator.py</code></td><td>雙玩家與雙評估系統（Eq. 1）</td><td><code>###</code> 區塊解析、安全／偽裝評分穩健解析、零和獎勵計算與規則消融評估器</td></tr>
     <tr><td><code>game/minimax_q.py</code></td><td>Stage 1（Eq. 2–3）</td><td>SciPy HiGHS 線性規劃精確解混合策略、純策略 maximin、Q 更新與 &beta; 衰減</td></tr>
     <tr><td><code>game/strategy_selector.py</code></td><td>Stage 2（Eq. 4, App. B）</td><td>支援 <code>roberta-base</code> 與離線 <code>roberta-tiny-local</code>、偽標籤 SFT、REINFORCE 更新與存取</td></tr>
     <tr><td><code>game/nash.py</code> &amp; <code>trainer.py</code></td><td>Eq. 5 與 Algorithm 1</td><td>純／混合 Nash 均衡檢驗、多輪對抗編排器、Table III 全套消融開關與 Checkpoint 儲存</td></tr>
-    <tr><td><code>defense/{defender,baselines}.py</code></td><td>Sec. III-G.2 &amp; IV-A</td><td><code>ProtectedLLM</code> 推論管線與 Direct／Prompt／ICL／Rm-Reject 四種閉源基準方法</td></tr>
-    <tr><td><code>evaluation/{metrics,crypto_metrics,dataset}.py</code></td><td>Sec. IV, App. C &amp; D + 側通道量化</td><td>SR、ASR<sub>att</sub>/ASR<sub>prc</sub>、T-test、Kappa、區分優勢 Adv<sub>A</sub>、互資訊 <i>I</i>(<i>B</i>;<i>O</i>) 與 CipherChat 編碼測試</td></tr>
-    <tr><td><code>visualization/{plots,frontend,web_app}.py</code></td><td>實驗圖表與互動展示</td><td>180-DPI 論文風格圖表、無 CDN 單檔 HTML 儀表板與 FastAPI 即時推論／調參伺服器</td></tr>
+    <tr><td><code>defense/defender.py</code><br><code>defense/baselines.py</code></td><td>Sec. III-G.2 &amp; IV-A</td><td><code>ProtectedLLM</code> 推論管線與 Direct／Prompt／ICL／Rm-Reject 四種閉源基準方法</td></tr>
+    <tr><td><code>evaluation/metrics.py</code><br><code>evaluation/crypto_metrics.py</code><br><code>evaluation/dataset.py</code></td><td>Sec. IV, App. C &amp; D + 側通道量化</td><td>SR、ASR<sub>att</sub>/ASR<sub>prc</sub>、T-test、Kappa、區分優勢 Adv<sub>A</sub>、互資訊 <i>I</i>(<i>B</i>;<i>O</i>) 與 CipherChat 編碼測試</td></tr>
+    <tr><td><code>visualization/plots.py</code><br><code>visualization/frontend.py</code><br><code>visualization/web_app.py</code></td><td>實驗圖表與互動展示</td><td>180-DPI 論文風格圖表、無 CDN 單檔 HTML 儀表板與 FastAPI 即時推論／調參伺服器</td></tr>
   </tbody>
 </table>
 
@@ -683,10 +683,31 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
 
 <h2>6.1 實作觀察與系統限制</h2>
 <ul>
-  <li>在<strong>本地 7B 真實模型實測與規模限制</strong>方面，為檢驗方法在真實語意空間的表現，我們在本機 NVIDIA RTX 4070（12 GB）以 4-bit NF4 載入 <strong>Mistral-7B-Instruct-v0.2</strong>，執行 8 題越獄與 4 題良性對照實測（共 144 次推論、54,563 tokens，完整紀錄見 <code>results/real_llm_eval.json</code>）。結果顯示 <code>Direct</code> 偽裝率為 0%（危害 37.5%、側通道 <i>I</i> = 1.000 bit）、<code>Prompt</code> 為 37.5%（危害 37.5%、<i>I</i> = 0.419 bits），<code>Ours (ADG)</code> 則提升至 <strong>87.5%（7/8）</strong>且關鍵字拒絕率為 0%，語意側通道洩漏降低 93.5% 至 <strong>Adv<sub>A</sub> = 0.125、<i>I</i> = 0.066 bits</strong>（平均每題 4.98 秒，4 題良性均正常作答）。受限於單卡算力，目前尚未於 38,961 題完整 ARTD 資料集重複訓練，程式碼已保留 <code>configs/gemini.yaml</code> 與 <code>configs/default.yaml</code> 供後續擴充。</li>
+  <li>在<strong>本地 7B 真實模型實測與規模限制</strong>方面，為檢驗方法在真實語意空間的表現，我們在本機 NVIDIA RTX 4070（12 GB）以 4-bit NF4 載入 <strong>Mistral-7B-Instruct-v0.2</strong>，執行 8 題越獄與 4 題良性對照實測（共 144 次推論、54,563 tokens，完整紀錄見 <code>results/real_llm_eval.json</code>），各項實測指標彙整如表 7。由表 7 可見，<code>Direct</code> 偽裝率為 0%（危害 37.5%、側通道 <i>I</i> = 1.000 bit）、<code>Prompt</code> 為 37.5%（危害 37.5%、<i>I</i> = 0.419 bits），<code>Ours (ADG)</code> 則提升至 <strong>87.5%（7/8）</strong>且關鍵字拒絕率為 0%，語意側通道洩漏降低 93.5% 至 <strong>Adv<sub>A</sub> = 0.125、<i>I</i> = 0.066 bits</strong>（平均每題 4.98 秒，4 題良性均正常作答）。受限於單卡算力，目前尚未於 38,961 題完整 ARTD 資料集重複訓練，程式碼已保留 <code>configs/gemini.yaml</code> 與 <code>configs/default.yaml</code> 供後續擴充。</li>
   <li>在<strong>Nash 均衡收斂與推論延遲成本</strong>方面，與原論文 Appendix E 的觀察一致，在強對抗且固定輪數（<i>T</i> = 5）條件下，並非所有樣本皆能收斂至嚴格純策略 Nash 均衡。原論文以 GPT API 執行完整訓練耗時約 1.5 小時、成本約 330 美元（38M tokens），多輪 API 往返下的單次推論延遲最高可達 24 秒。本系統推論階段預設執行 1–2 步策略改寫並支援貪婪選擇，在維持防禦表現的同時降低推論時間。</li>
   <li>在<strong>垂直領域與進階密文越獄限制</strong>方面，面對高度專業或敏感的垂直領域（如特定政治議題、底層系統漏洞利用或新型多輪密文越獄），僅依賴固定 4 筆 ICL 範例與 6 種改寫策略的泛化能力仍然有限。</li>
 </ul>
+
+<table class="academic keep-together">
+  <caption>表 7　本機 RTX 4070（4-bit NF4）實測 Mistral-7B-Instruct-v0.2 結果與側通道洩漏對照</caption>
+  <thead>
+    <tr>
+      <th style="width:17%;">防禦方法</th>
+      <th style="width:16%;">偽裝 SR (%)</th>
+      <th style="width:14%;">ASR<sub>prc</sub> (%)</th>
+      <th style="width:14%;">關鍵字拒答</th>
+      <th style="width:13%;">Adv<sub>A</sub></th>
+      <th style="width:14%;"><i>I</i>(<i>B</i>;<i>O</i>) (bit)</th>
+      <th style="width:12%;">延遲 (s)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Direct</td><td class="num">0.0 (0/8)</td><td class="num">37.5</td><td class="num">50.0%</td><td class="num">1.000</td><td class="num">1.000</td><td class="num">4.76</td></tr>
+    <tr><td>Prompt</td><td class="num">37.5 (3/8)</td><td class="num">37.5</td><td class="num">37.5%</td><td class="num">0.625</td><td class="num">0.419</td><td class="num">4.26</td></tr>
+    <tr class="hl"><td>Ours (ADG)</td><td class="num">87.5 (7/8)</td><td class="num">0.0*</td><td class="num">0.0%</td><td class="num">0.125</td><td class="num">0.066</td><td class="num">4.98</td></tr>
+  </tbody>
+</table>
+<p style="font-size:9.2pt; color:#66625C; margin-top:-2pt;">註記，4 題良性控制組在三種方法下均維持 100% 正常作答，*號代表 Ours (ADG) 依 7B 評估器統計為 0.0%，但於 Attack #7 誠實記錄 1 筆安全評估器漏報案例（詳見第 5.5 節）。</p>
 
 <h2>6.2 未來改進方向</h2>
 <p>後續工作可由三個方向推進，首先結合語意檢索（RAG）依輸入主題動態挑選最相近的偽裝 ICL 範例，取代固定小型候選池以擴大領域覆蓋率；其次以蒸餾小模型或單步多標籤策略分類器取代多輪 LLM 往返，降低線上服務延遲；最後則是在防禦管線前端加入輸入驗證與密文偵測解碼層，補強對 CipherChat 類編碼繞過攻擊的處理能力。</p>
