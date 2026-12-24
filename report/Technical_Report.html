@@ -121,11 +121,14 @@
     border-radius: 3pt;
     padding: 3.5pt 8pt;
     margin: 3.5pt 0 4.5pt;
-    font-family: "Cambria Math", "Times New Roman", serif;
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
     font-size: 11pt;
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+  i, b, sub, sup, .math {
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
   }
   .eq-num {
     font-weight: 700;
@@ -420,7 +423,7 @@
 <p>由於直接以策略梯度生成任意長度的自然語言提示詞面臨極大離散搜索空間與高方差問題，框架將「提示詞文字生成」轉化為「預定義策略分類」任務，由雙方各配置一個以 <code>roberta-base</code> 為骨幹之序列分類器（Sequence Classification Model）作為策略選擇器 &pi;<sub>&theta;</sub>(<i>a</i><sub>s</sub> | sample)，針對當前生成樣本輸出各精煉策略之機率分佈，而對應原論文 Tables XVI 與 XVII 的雙方動作空間則彙整如表 2。</p>
 
 <table class="academic keep-together">
-  <caption>表 2　第二階段 Disguiser（6 類）與 Attacker（10 類）提示詞改寫策略空間 A_s</caption>
+  <caption>表 2　第二階段 Disguiser（6 類）與 Attacker（10 類）提示詞改寫策略空間 <b>A</b><sub>s</sub></caption>
   <thead>
     <tr>
       <th style="width:14%;">玩家角色</th>

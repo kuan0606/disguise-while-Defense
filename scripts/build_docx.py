@@ -240,6 +240,33 @@ def _clean_text(s: str) -> str:
     return re.sub(r"[ \t\r\n]+", " ", s)
 
 
+_MATH_TOKEN_RE = re.compile(
+    r"([±×÷ΔΣαβγδεθκπτℝ←→⇔∀∇∈−≠≤≥·∞ℓ]+|"
+    r"(?<![A-Za-z0-9_])(?:Pr|Adv|argmax|max|min|log)(?=\s*[\[\(_]|$))"
+)
+_INLINE_OP_ONLY_RE = re.compile(r"^[\s=<>+\-*/|,;:\[\](){}^~0-9.\u2026]+$")
+
+
+def _add_math_run(
+    paragraph: Any,
+    txt: str,
+    size_pt: float,
+    color: RGBColor,
+    bold: bool = False,
+    italic: bool = False,
+    sub: bool = False,
+    sup: bool = False,
+) -> None:
+    run = paragraph.add_run(txt)
+    run.bold = bold
+    run.italic = italic
+    run.font.subscript = sub
+    run.font.superscript = sup
+    run.font.color.rgb = color
+    run.font.size = Pt(size_pt)
+    _set_run_fonts(run, FONT_MATH, FONT_MATH)
+
+
 def _render_inline(
     paragraph: Any,
     node: Any,
@@ -252,6 +279,7 @@ def _render_inline(
     sub: bool = False,
     sup: bool = False,
     is_code: bool = False,
+    is_math: bool = False,
 ) -> None:
     if isinstance(node, NavigableString):
         txt = _clean_text(str(node))
@@ -270,15 +298,50 @@ def _render_inline(
             run.font.size = Pt(max(7.6, size_pt - 2.0))
             _set_run_fonts(run, FONT_MONO, FONT_BODY_EA)
             _set_run_shading(run, HEX_CODE_BG)
-        else:
-            run = paragraph.add_run(txt)
-            run.bold = bold
-            run.italic = italic
-            run.font.subscript = sub
-            run.font.superscript = sup
-            run.font.color.rgb = color
-            run.font.size = Pt(size_pt)
-            _set_run_fonts(run, latin_font, ea_font)
+            return
+
+        if is_math or latin_font == FONT_MATH:
+            _add_math_run(paragraph, txt, size_pt, color, bold=bold, italic=italic, sub=sub, sup=sup)
+            return
+
+        # Automatically style Greek/math symbols and adjacent pure-operator fragments in Cambria Math
+        if _MATH_TOKEN_RE.search(txt):
+            parts = _MATH_TOKEN_RE.split(txt)
+            for idx_p, part in enumerate(parts):
+                if not part:
+                    continue
+                if idx_p % 2 == 1:
+                    _add_math_run(paragraph, part, size_pt, color, bold=bold, italic=italic, sub=sub, sup=sup)
+                else:
+                    run = paragraph.add_run(part)
+                    run.bold = bold
+                    run.italic = italic
+                    run.font.subscript = sub
+                    run.font.superscript = sup
+                    run.font.color.rgb = color
+                    run.font.size = Pt(size_pt)
+                    _set_run_fonts(run, latin_font, ea_font)
+            return
+
+        # Pure math-operator connectors sitting right between math tags (e.g. " = ", " + ", " / 2")
+        prev_sib = node.previous_sibling
+        next_sib = node.next_sibling
+        touches_math = (
+            (isinstance(prev_sib, Tag) and prev_sib.name.lower() in {"i", "b", "sub", "sup"})
+            or (isinstance(next_sib, Tag) and next_sib.name.lower() in {"i", "b", "sub", "sup"})
+        )
+        if touches_math and _INLINE_OP_ONLY_RE.match(txt) and any(ch in txt for ch in "=<>+-*/|[]{}()"):
+            _add_math_run(paragraph, txt, size_pt, color, bold=bold, italic=italic, sub=sub, sup=sup)
+            return
+
+        run = paragraph.add_run(txt)
+        run.bold = bold
+        run.italic = italic
+        run.font.subscript = sub
+        run.font.superscript = sup
+        run.font.color.rgb = color
+        run.font.size = Pt(size_pt)
+        _set_run_fonts(run, latin_font, ea_font)
         return
 
     if not isinstance(node, Tag):
@@ -289,6 +352,10 @@ def _render_inline(
         paragraph.add_run().add_break()
         return
 
+    classes = set(node.get("class") or [])
+    # In Technical_Report.html: <i>, <b>, <sub>, <sup>, and .math are exclusively math notation
+    # (journal/paper titles use <em>; prose emphasis uses <strong>).
+    n_math = is_math or name in {"i", "b", "sub", "sup"} or ("math" in classes)
     n_bold = bold or name in {"strong", "b"}
     n_italic = italic or name in {"em", "i"}
     n_sub = sub or name == "sub"
@@ -301,13 +368,14 @@ def _render_inline(
             child,
             size_pt=size_pt,
             color=color,
-            latin_font=latin_font,
-            ea_font=ea_font,
+            latin_font=FONT_MATH if n_math else latin_font,
+            ea_font=FONT_MATH if n_math else ea_font,
             bold=n_bold,
             italic=n_italic,
             sub=n_sub,
             sup=n_sup,
             is_code=n_code,
+            is_math=n_math,
         )
 
 
@@ -412,6 +480,119 @@ def _add_callout_box(
     _add_spacer(doc, 1.6)
 
 
+_OMML_NS = (
+    'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" '
+    'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+)
+
+
+def _omml_escape(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _mr(text: str, style: str = "i", sz: int = 21) -> str:
+    """OMML math run in Cambria Math (style: 'i'=italic var, 'p'=upright, 'b'=bold upright)."""
+    sty_xml = "" if style == "i" else f'<m:rPr><m:sty m:val="{style}"/></m:rPr>'
+    return (
+        f"<m:r>{sty_xml}"
+        f'<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math" '
+        f'w:eastAsia="Cambria Math" w:cs="Cambria Math"/>'
+        f'<w:color w:val="222222"/><w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/></w:rPr>'
+        f'<m:t xml:space="preserve">{_omml_escape(text)}</m:t></m:r>'
+    )
+
+
+def _msub(base: str, sub: str) -> str:
+    return f"<m:sSub><m:e>{base}</m:e><m:sub>{sub}</m:sub></m:sSub>"
+
+
+def _msup(base: str, sup: str) -> str:
+    return f"<m:sSup><m:e>{base}</m:e><m:sup>{sup}</m:sup></m:sSup>"
+
+
+def _mfrac(num: str, den: str) -> str:
+    return f"<m:f><m:num>{num}</m:num><m:den>{den}</m:den></m:f>"
+
+
+def _mlim(op: str, lim: str) -> str:
+    return f"<m:limLow><m:e>{op}</m:e><m:lim>{lim}</m:lim></m:limLow>"
+
+
+def _mdelim(inner: str, beg: str = "(", end: str = ")") -> str:
+    return f'<m:d><m:dPr><m:begChr m:val="{_omml_escape(beg)}"/><m:endChr m:val="{_omml_escape(end)}"/></m:dPr><m:e>{inner}</m:e></m:d>'
+
+
+def _build_native_omml(num_text: str) -> Any | None:
+    """Return a native Microsoft Word OMML <m:oMath> element for Eq. (1)-(5)."""
+    s_th = _msub(_mr("s"), _mr("threshold", "p"))
+    s_min = _msub(_mr("s"), _mr("min", "p"))
+    s_max = _msub(_mr("s"), _mr("max", "p"))
+    a_ed = _msub(_mr("a"), _mr("e,d", "p"))
+    a_ea = _msub(_mr("a"), _mr("e,a", "p"))
+    A_ed = _msub(_mr("A"), _mr("e,d", "p"))
+    A_ea = _msub(_mr("A"), _mr("e,a", "p"))
+    pi_d = _msup(_mr("π"), _mr("d", "p"))
+    Q_mat = _mr("Q", "b")
+    Q_ij = _msub(Q_mat, a_ed + _mr(",", "p") + a_ea)
+
+    if num_text == "(1)":
+        f1 = _mfrac(s_th + _mr(" − ", "p") + _mr("s"), s_th + _mr(" − ", "p") + s_min)
+        c1 = _mr("if ", "p") + _mr("s") + _mr(" < ", "p") + s_th
+        f2 = _mfrac(s_th + _mr(" − ", "p") + _mr("s"), s_max + _mr(" − ", "p") + s_th)
+        c2 = _mr("if ", "p") + _mr("s") + _mr(" ≥ ", "p") + s_th
+        cases = (
+            '<m:m><m:mPr><m:rSpRule m:val="3"/><m:rSp m:val="120"/>'
+            '<m:mcs><m:mc><m:mcPr><m:count m:val="2"/><m:mcJc m:val="left"/></m:mcPr></m:mc></m:mcs></m:mPr>'
+            f"<m:mr><m:e>{f1}</m:e><m:e>{_mr('  ', 'p')}{c1}</m:e></m:mr>"
+            f"<m:mr><m:e>{f2}</m:e><m:e>{_mr('  ', 'p')}{c2}</m:e></m:mr>"
+            "</m:m>"
+        )
+        body = _mr("R") + _mr(" = ", "p") + _mdelim(cases, beg="{", end="")
+    elif num_text == "(2)":
+        max_op = _mlim(_mr("max", "p"), pi_d + _mr("∈", "p") + _mr("PD", "p") + _mdelim(A_ed))
+        min_op = _mlim(_mr("min", "p"), a_ea + _mr("∈", "p") + A_ea)
+        summand = pi_d + _mdelim(a_ed) + _mr(" ", "p") + Q_ij
+        nary = (
+            '<m:nary><m:naryPr><m:chr m:val="∑"/><m:limLoc m:val="undOvr"/><m:supHide m:val="1"/></m:naryPr>'
+            f"<m:sub>{a_ed}</m:sub><m:sup/><m:e>{summand}</m:e></m:nary>"
+        )
+        body = _mr("V") + _mr(" = ", "p") + max_op + _mr(" ", "p") + min_op + _mr(" ", "p") + nary
+    elif num_text == "(3)":
+        lhs = Q_ij
+        rhs = (
+            _mdelim(_mr("1", "p") + _mr(" − ", "p") + _mr("β"))
+            + Q_ij
+            + _mr(" + ", "p")
+            + _mr("β")
+            + _mdelim(_mr("R") + _mr(" + ", "p") + _mr("γ") + _mr("V"))
+        )
+        decay = _mr("β") + _mr(" ← ", "p") + _mr("ε") + _mr("β")
+        body = lhs + _mr(" ← ", "p") + rhs + _mr(",    ", "p") + decay
+    elif num_text == "(4)":
+        pi_th = _msub(_mr("π"), _mr("θ"))
+        a_si = _msub(_mr("a"), _mr("s,i", "p"))
+        R_i = _msub(_mr("R"), _mr("i"))
+        log_term = _mr("log ", "p") + pi_th + _mdelim(a_si + _mr(" | ", "p") + _mr("sample", "p"))
+        grad = _msub(_mr("∇", "p"), _mr("θ"))
+        ascent = _mr("θ") + _mr(" ← ", "p") + _mr("θ") + _mr(" + ", "p") + _mr("α") + grad + log_term + _mr(" ", "p") + R_i
+        min_loss = _mlim(_mr("min", "p"), _mr("θ")) + _mr(" −", "p") + log_term + _mr(" · ", "p") + R_i
+        body = ascent + _mr("   ⇔   ", "p") + min_loss
+    elif num_text == "(5)":
+        pi_i = _msup(_mr("π"), _mr("i"))
+        pi_mi = _msup(_mr("π"), _mr("−", "p") + _mr("i"))
+        pi_i_star = _msup(_mdelim(pi_i), _mr("*", "p"))
+        pi_mi_star = _msup(_mdelim(pi_mi), _mr("*", "p"))
+        lhs = _msub(_mr("R"), pi_i_star + _mr(",", "p") + pi_mi_star)
+        rhs = _msub(_mr("R"), pi_i + _mr(",", "p") + pi_mi_star)
+        N_set = _mdelim(_msub(_mr("N"), _mr("a", "p")) + _mr(", ", "p") + _msub(_mr("N"), _mr("d", "p")), beg="{", end="}")
+        cond = _mr("∀", "p") + _mr("i") + _mr(" ∈ ", "p") + N_set
+        body = lhs + _mr(" ≥ ", "p") + rhs + _mr(",    ", "p") + cond
+    else:
+        return None
+
+    return parse_xml(f"<m:oMath {_OMML_NS}>{body}</m:oMath>")
+
+
 def _add_equation_box(doc: Document, tag: Tag) -> None:
     spans = tag.find_all("span", recursive=False)
     formula_node = spans[0] if spans else tag
@@ -437,7 +618,7 @@ def _add_equation_box(doc: Document, tag: Tag) -> None:
     _set_cell_width_mm(c1, 16.0)
     for c in (c0, c1):
         _set_cell_shading(c, HEX_BG)
-        _set_cell_margins(c, top=46, bottom=46, left=80, right=80)
+        _set_cell_margins(c, top=36, bottom=36, left=75, right=75)
         c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
 
     p0 = c0.paragraphs[0]
@@ -445,8 +626,12 @@ def _add_equation_box(doc: Document, tag: Tag) -> None:
     p0.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p0.paragraph_format.space_before = Pt(0)
     p0.paragraph_format.space_after = Pt(0)
-    p0.paragraph_format.line_spacing = Pt(13.5)
-    _render_inline(p0, formula_node, size_pt=10.5, latin_font=FONT_MATH, ea_font=FONT_BODY_EA)
+    omml_el = _build_native_omml(num_text)
+    if omml_el is not None:
+        p0._p.append(omml_el)
+    else:
+        p0.paragraph_format.line_spacing = Pt(13.5)
+        _render_inline(p0, formula_node, size_pt=10.5, latin_font=FONT_MATH, ea_font=FONT_MATH, is_math=True)
 
     p1 = c1.paragraphs[0]
     _enable_cjk_typography(p1)
@@ -456,9 +641,9 @@ def _add_equation_box(doc: Document, tag: Tag) -> None:
     r = p1.add_run(num_text)
     r.font.size = Pt(9.8)
     r.font.color.rgb = RGB_MUTED
-    _set_run_fonts(r, FONT_SERIF_LATIN, FONT_BODY_EA)
+    _set_run_fonts(r, FONT_MATH, FONT_MATH)
 
-    _add_spacer(doc, 1.5)
+    _add_spacer(doc, 1.4)
 
 
 def _add_algo_box(doc: Document, tag: Tag) -> None:
@@ -504,10 +689,18 @@ def _add_algo_box(doc: Document, tag: Tag) -> None:
         p_code.paragraph_format.space_before = Pt(1.5)
         p_code.paragraph_format.space_after = Pt(0)
         p_code.paragraph_format.line_spacing = Pt(10.0)
-        run = p_code.add_run(pre_el.get_text())
-        run.font.size = Pt(8.0)
-        run.font.color.rgb = RGB_INK
-        _set_run_fonts(run, FONT_MONO, FONT_BODY_EA)
+        algo_txt = pre_el.get_text()
+        parts = _MATH_TOKEN_RE.split(algo_txt)
+        for idx_p, part in enumerate(parts):
+            if not part:
+                continue
+            run = p_code.add_run(part)
+            run.font.size = Pt(8.0)
+            run.font.color.rgb = RGB_INK
+            if idx_p % 2 == 1:
+                _set_run_fonts(run, FONT_MATH, FONT_MATH)
+            else:
+                _set_run_fonts(run, FONT_MONO, FONT_BODY_EA)
 
     _add_spacer(doc, 1.5)
 

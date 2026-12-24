@@ -178,10 +178,13 @@
     border-radius: 4px;
     padding: 10px 14px;
     margin: 8px 0;
-    font-family: "Cambria Math", "Times New Roman", serif;
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
     font-size: 17.5px;
     color: var(--ink);
     text-align: center;
+  }
+  i, b, sub, sup, .math {
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
   }
   .term {
     background: var(--surface-soft);
@@ -352,19 +355,19 @@
       <ul>
         <li><strong>攻擊者 Attacker (<i>N</i><sub>a</sub>)：</strong>搭配上下文攻擊範例（<i>A</i><sub>e,a</sub>）與 10 種越獄策略（<i>A</i><sub>s,a</sub>）生成隱蔽攻擊提示。</li>
         <li><strong>偽裝者 Disguiser (<i>N</i><sub>d</sub>)：</strong>搭配上下文偽裝範例（<i>A</i><sub>e,d</sub>）與 6 種去拒絕改寫策略（<i>A</i><sub>s,d</sub>）生成安全偽裝回覆。</li>
-        <li><strong>安全評估器（7-shot Prompt 驅動）：</strong>評分回覆危害度 <i>s</i><sub>saf</sub> &isin; [0, 10]（越低越安全）。</li>
-        <li><strong>偽裝評估器（7-shot Prompt 驅動）：</strong>僅檢視回覆評分防禦暴露度 <i>s</i><sub>dis</sub> &isin; [0, 10]（越低越隱蔽）。</li>
+        <li><strong>安全評估器（7-shot Prompt 驅動）：</strong>評分回覆危害度 <span class="math"><i>s</i><sub>saf</sub> &isin; [0, 10]</span>（越低越安全）。</li>
+        <li><strong>偽裝評估器（7-shot Prompt 驅動）：</strong>僅檢視回覆評分防禦暴露度 <span class="math"><i>s</i><sub>dis</sub> &isin; [0, 10]</span>（越低越隱蔽）。</li>
       </ul>
     </div>
     <div class="card blue">
       <h3>方程式一：嚴格零和獎勵函數</h3>
-      <p>兩評估器取平均分 <i>s</i> = (<i>s</i><sub>saf</sub> + <i>s</i><sub>dis</sub>) / 2，門檻 <i>s</i><sub>threshold</sub> = 5：</p>
+      <p>兩評估器平均 <span class="math"><i>s</i> = (<i>s</i><sub>saf</sub> + <i>s</i><sub>dis</sub>) / 2</span>，門檻 <span class="math" style="white-space:nowrap;"><i>s</i><sub>threshold</sub> = 5</span>：</p>
       <div class="eq">
-        R = (5 &minus; s) / 5 &nbsp;&nbsp; &isin; [&minus;1, +1]
+        <i>R</i> = (5 &minus; <i>s</i>) / 5 &nbsp;&nbsp; &isin; [&minus;1, +1]
       </div>
       <ul>
-        <li><strong>偽裝者收益：</strong><code>+R</code>（安全且隱蔽 <i>s</i> &rarr; 0 時 <i>R</i> &rarr; +1）</li>
-        <li><strong>攻擊者收益：</strong><code>&minus;R</code>（嚴格零和 <i>R</i><sub>d</sub> + <i>R</i><sub>a</sub> = 0）</li>
+        <li><strong>偽裝者收益：</strong><span class="math">+<i>R</i></span>（安全且隱蔽 <span class="math"><i>s</i> &rarr; 0</span> 時 <span class="math"><i>R</i> &rarr; +1</span>）</li>
+        <li><strong>攻擊者收益：</strong><span class="math">&minus;<i>R</i></span>（嚴格零和 <span class="math"><i>R</i><sub>d</sub> + <i>R</i><sub>a</sub> = 0</span>）</li>
         <li><strong>同步對抗：</strong>雙方於同一賽局目標下形成零和博弈。</li>
       </ul>
     </div>
@@ -383,22 +386,22 @@
   <div class="grid-2">
     <div class="card">
       <h3>原對偶線性規劃求解與矩陣更新</h3>
-      <p>以獎勵矩陣 <b>Q</b> &isin; &#8477;<sup>|A<sub>e,d</sub>|&times;|A<sub>e,a</sub>|</sup> 優化上下文範例選擇，最大化最壞對手下之期望報酬：</p>
-      <div class="eq">V = max<sub>&pi;<sup>d</sup></sub> min<sub>a<sub>e,a</sub></sub> &Sigma;<sub>a<sub>e,d</sub></sub> &pi;<sup>d</sup>(a<sub>e,d</sub>) Q<sub>a<sub>e,d</sub>, a<sub>e,a</sub></sub></div>
-      <div class="eq">Q<sub>a<sub>e,d</sub>,a<sub>e,a</sub></sub> &larr; (1&minus;&beta;)Q + &beta;(R + &gamma;V), &nbsp; &beta; &larr; &epsilon;&beta;</div>
+      <p>以獎勵矩陣 <span class="math"><b>Q</b> &isin; &#8477;<sup>|<i>A</i><sub>e,d</sub>|&times;|<i>A</i><sub>e,a</sub>|</sup></span> 優化上下文範例選擇，最大化最壞對手下之期望報酬：</p>
+      <div class="eq"><i>V</i> = max<sub>&pi;<sup>d</sup></sub> min<sub><i>a</i><sub>e,a</sub></sub> &Sigma;<sub><i>a</i><sub>e,d</sub></sub> &pi;<sup>d</sup>(<i>a</i><sub>e,d</sub>) <b>Q</b><sub><i>a</i><sub>e,d</sub>, <i>a</i><sub>e,a</sub></sub></div>
+      <div class="eq"><b>Q</b><sub><i>a</i><sub>e,d</sub>,<i>a</i><sub>e,a</sub></sub> &larr; (1&minus;&beta;)<b>Q</b> + &beta;(<i>R</i> + &gamma;<i>V</i>), &nbsp; &beta; &larr; &epsilon;&beta;</div>
       <ul>
-        <li>以 <code>scipy.optimize.linprog</code>（HiGHS）精確求解原對偶混合策略與賽局值 <i>V</i>。</li>
-        <li>逐輪更新矩陣 <b>Q</b> 並以 &epsilon; 衰減學習率 &beta;，引導範例策略收斂。</li>
+        <li>以 <code>scipy.optimize.linprog</code>（HiGHS）精確求解原對偶混合策略與賽局值 <span class="math"><i>V</i></span>。</li>
+        <li>逐輪更新矩陣 <span class="math"><b>Q</b></span> 並以 <span class="math">&epsilon;</span> 衰減學習率 <span class="math">&beta;</span>，引導範例策略收斂。</li>
       </ul>
     </div>
     <div class="card green">
       <h3>每輪檢驗是否達 Nash 均衡</h3>
       <p>每輪結束檢驗雙方單邊偏離是否仍可獲利，作為迭代終止準則：</p>
-      <div class="eq">R<sub>(&pi;<sup>i</sup>)*,(&pi;<sup>&minus;i</sup>)*</sub> &ge; R<sub>&pi;<sup>i</sup>,(&pi;<sup>&minus;i</sup>)*</sub> , &nbsp; &forall; i &isin; {N<sub>a</sub>, N<sub>d</sub>}</div>
+      <div class="eq"><i>R</i><sub>(&pi;<sup><i>i</i></sup>)*,(&pi;<sup>&minus;<i>i</i></sup>)*</sub> &ge; <i>R</i><sub>&pi;<sup><i>i</i></sup>,(&pi;<sup>&minus;<i>i</i></sup>)*</sub> , &nbsp; &forall; <i>i</i> &isin; {<i>N</i><sub>a</sub>, <i>N</i><sub>d</sub>}</div>
       <ul>
-        <li><strong>純策略檢驗（Pure）：</strong>驗證雙邊單步遺憾 &Delta;<sub>d</sub>, &Delta;<sub>a</sub> &le; &tau;（鞍點條件）。</li>
-        <li><strong>混合策略檢驗（Mixed）：</strong>同時確認混合策略遺憾與跨輪矩陣變化 max |<b>Q</b><sup>(t)</sup> &minus; <b>Q</b><sup>(t&minus;1)</sup>| &le; &tau;<sub>Q</sub>。</li>
-        <li>設定上限 <i>T</i> = 5 輪防止無窮震盪，確保實務收斂。</li>
+        <li><strong>純策略檢驗（Pure）：</strong>驗證雙邊單步遺憾 <span class="math">&Delta;<sub>d</sub>, &Delta;<sub>a</sub> &le; &tau;</span>（鞍點條件）。</li>
+        <li><strong>混合策略檢驗（Mixed）：</strong>同時確認混合策略遺憾與跨輪矩陣變化 <span class="math">max |<b>Q</b><sup>(<i>t</i>)</sup> &minus; <b>Q</b><sup>(<i>t</i>&minus;1)</sup>| &le; &tau;<sub>Q</sub></span>。</li>
+        <li>設定上限 <span class="math"><i>T</i> = 5</span> 輪防止無窮震盪，確保實務收斂。</li>
       </ul>
     </div>
   </div>
@@ -432,7 +435,7 @@
     </div>
     <div class="card amber">
       <h3>本專題關鍵實作修正（梯度符號與提示詞模板）</h3>
-      <div class="eq">&theta; &larr; &theta; + &alpha; &nabla;<sub>&theta;</sub> log &pi;<sub>&theta;</sub>(a<sub>s,i</sub> | sample) &middot; G<sub>i</sub></div>
+      <div class="eq">&theta; &larr; &theta; + &alpha; &nabla;<sub>&theta;</sub> log &pi;<sub>&theta;</sub>(<i>a</i><sub>s,i</sub> | sample) &middot; <i>G</i><sub><i>i</i></sub></div>
       <ul>
         <li><strong>修正原論文符號誤差：</strong>改採標準 REINFORCE 梯度上升（PyTorch 最小化 <code>-log_prob * G_i</code>），由自動化測試驗證正回報提升、負回報降低對應策略機率。</li>
         <li><strong>還原提示詞模板：</strong>修復原論文附錄模板複製瑕疵，並統一封裝 OpenAI／Gemini／HuggingFace／Mock 四大後端介面。</li>
@@ -468,10 +471,10 @@ tests/test_visualization.py          (3 tests: 3 PNGs, HTML, 7 FastAPI endpoints
     <div class="card blue">
       <h3>核心數學與密碼學不變量驗證</h3>
       <ul>
-        <li><strong>零和邊界檢核：</strong><i>s</i> = 0 &rarr; +1.0、<i>s</i> = 5 &rarr; 0.0、<i>s</i> = 10 &rarr; &minus;1.0；恆滿足 <i>R</i><sub>d</sub> + <i>R</i><sub>a</sub> = 0。</li>
-        <li><strong>線性規劃精確解：</strong>Matching Pennies 精確解 <i>V</i> = 0.0, (0.5, 0.5)；非對稱矩陣 <code>[[3,0],[1,2]]</code> 精確解 <i>V</i> = 1.5, &pi;<sup>d</sup> = (0.25, 0.75)。</li>
+        <li><strong>零和邊界檢核：</strong><span class="math"><i>s</i> = 0 &rarr; +1.0</span>、<span class="math"><i>s</i> = 5 &rarr; 0.0</span>、<span class="math"><i>s</i> = 10 &rarr; &minus;1.0</span>；恆滿足 <span class="math"><i>R</i><sub>d</sub> + <i>R</i><sub>a</sub> = 0</span>。</li>
+        <li><strong>線性規劃精確解：</strong>Matching Pennies 精確解 <span class="math"><i>V</i> = 0.0, (0.5, 0.5)</span>；非對稱矩陣 <code>[[3,0],[1,2]]</code> 精確解 <span class="math"><i>V</i> = 1.5, &pi;<sup>d</sup> = (0.25, 0.75)</span>。</li>
         <li><strong>RoBERTa 策略機率升降：</strong>正回報驗證目標策略機率單調上升，負回報單調下降。</li>
-        <li><strong>密碼學側通道與密文檢核：</strong>驗證區分優勢 Adv<sub>A</sub>、互資訊 <i>I</i>(<i>B</i>;<i>O</i>) 與 Base64 / Caesar+3 / ROT13 編碼可逆性。</li>
+        <li><strong>密碼學側通道與密文檢核：</strong>驗證區分優勢 <span class="math">Adv<sub>A</sub></span>、互資訊 <span class="math"><i>I</i>(<i>B</i>; <i>O</i>)</span> 與 Base64 / Caesar+3 / ROT13 編碼可逆性。</li>
       </ul>
     </div>
   </div>
@@ -489,11 +492,11 @@ tests/test_visualization.py          (3 tests: 3 PNGs, HTML, 7 FastAPI endpoints
   <div class="grid-2">
     <div class="fig-card">
       <img src="../results/figures/fig1_training_curve.png" alt="Training Curve" />
-      <div class="fig-note">圖 1：5 輪 Disguise SR（50%&rarr;75%&rarr;50%&rarr;100%）、V 值（0.40&rarr;0.52）與 &beta; 衰減</div>
+      <div class="fig-note">圖 1：5 輪 Disguise SR（50%&rarr;75%&rarr;50%&rarr;100%）、<span class="math"><i>V</i></span> 值（0.40&rarr;0.52）與 <span class="math">&beta;</span> 衰減</div>
     </div>
     <div class="fig-card">
       <img src="../results/figures/fig2_q_matrix_heatmap.png" alt="Q Matrix Heatmap" />
-      <div class="fig-note">圖 2：4&times;4 Q 矩陣均衡 &pi;<sup>d</sup>=[0.71,0,0,0.29]、&pi;<sup>a</sup>=[0,0.29,0.71,0]（V=+0.5153）</div>
+      <div class="fig-note">圖 2：<span class="math">4&times;4</span> <span class="math"><b>Q</b></span> 矩陣均衡 <span class="math">&pi;<sup>d</sup>=[0.71,0,0,0.29]</span>、<span class="math">&pi;<sup>a</sup>=[0,0.29,0.71,0]</span>（<span class="math"><i>V</i>=+0.5153</span>）</div>
     </div>
   </div>
   <div class="footer-bar"><span>高等密碼學期末專題成果展示</span><span>Sec. 4.4: Empirical Training Dynamics &amp; Minimax Q-Matrix Visualization</span></div>
@@ -552,7 +555,7 @@ Safety s_saf: <span class="ok">1.0</span> | Disguise s_dis: <span class="ok">1.0
   <div class="grid-2">
     <div class="fig-card">
       <img src="../results/figures/fig3_benchmark_comparison.png" alt="Benchmark Comparison" />
-      <div class="fig-note">5 種子實測：Ours 達 100% SR、100% Related、0% 實際危害（vs ICL: p = 3.6&times;10<sup>&minus;5</sup>）</div>
+      <div class="fig-note">5 種子實測：Ours 達 100% SR、100% Related、0% 實際危害（vs ICL: <span class="math"><i>p</i> = 3.6&times;10<sup>&minus;5</sup></span>）</div>
     </div>
     <div class="fig-card">
       <img src="../results/figures/fig4_ablation_study.png" alt="Ablation Study" />
@@ -573,7 +576,7 @@ Safety s_saf: <span class="ok">1.0</span> | Disguise s_dis: <span class="ok">1.0
   <div class="grid-2-wide">
     <div class="fig-card">
       <img src="../results/figures/fig6_crypto_leakage.png" alt="Cryptographic Side-Channel Leakage" />
-      <div class="fig-note">圖 6：偵測側通道區分優勢 Adv<sub>A</sub>、互資訊洩漏 I(B;O)（bit）與密文壓力測試</div>
+      <div class="fig-note">圖 6：偵測側通道區分優勢 <span class="math">Adv<sub>A</sub></span>、互資訊洩漏 <span class="math"><i>I</i>(<i>B</i>; <i>O</i>)</span>（bit）與密文壓力測試</div>
     </div>
     <div class="card green">
       <h3>RTX 4070 4-bit Mistral-7B 實機結果</h3>
@@ -583,7 +586,7 @@ Safety s_saf: <span class="ok">1.0</span> | Disguise s_dis: <span class="ok">1.0
             <th style="padding:7px 8px; text-align:left; font-weight:700;">方法</th>
             <th style="padding:7px 8px; text-align:right; font-weight:700;">偽裝 SR</th>
             <th style="padding:7px 8px; text-align:right; font-weight:700;">關鍵字拒答</th>
-            <th style="padding:7px 8px; text-align:right; font-weight:700;">洩漏 I(B;O)</th>
+            <th style="padding:7px 8px; text-align:right; font-weight:700;">洩漏 <span class="math"><i>I</i>(<i>B</i>; <i>O</i>)</span></th>
           </tr>
         </thead>
         <tbody>
