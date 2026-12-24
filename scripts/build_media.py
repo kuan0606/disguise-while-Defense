@@ -42,7 +42,7 @@ SLIDE_SCRIPTS: list[str] = [
     # Slide 3 (0:44-1:08)
     (
         "系統建構同步行動的零和賽局，包含攻擊者與偽裝者兩個語言模型代理，"
-        "以及七筆示範prompt驅動的安全評估器與偽裝評估器。"
+        "以及七筆示範 prompt 驅動的安全評估器與偽裝評估器。"
         "兩者分別評出危害度與防禦暴露度，取平均分後經由方程式一計算零和獎勵："
         "偽裝者拿正 R，攻擊者拿負 R，形成嚴格零和對抗。"
     ),
@@ -62,7 +62,7 @@ SLIDE_SCRIPTS: list[str] = [
     # Slide 6 (1:58-2:32)
     (
         "接著展示程式與數學驗證。本專案以 Python 3.13 與 PyTorch CUDA 實作，"
-        "七大測試模組共二十七項自動化 pytest 測試全數通過。"
+        "八大測試模組共二十七項自動化 pytest 測試全數通過。"
         "涵蓋零和邊界、Matching Pennies 與非對稱零和矩陣的線性規劃精確解、"
         "正負回報對 RoBERTa 機率的升降驗證，以及密碼學區分優勢、互資訊與密文編碼可逆性檢核。"
     ),
@@ -213,59 +213,64 @@ def record_live_ui_demo() -> Path:
             )
             page = ctx.new_page()
             page.goto(url, wait_until="networkidle")
-            # Beat 1 (0–7.5s): Keep API switcher OPEN while narrator explains API key & Gemini/OpenAI/Local switching
-            page.wait_for_timeout(2400)
+            # Beat 1 (0–10.2s): Keep API switcher OPEN while narrator introduces UI & explains Gemini/OpenAI/Local switching (4.9–10.1s)
+            page.wait_for_timeout(3200)
             preset_el = page.locator("#llm-preset")
             if preset_el.count() > 0:
                 preset_el.hover()
-                page.wait_for_timeout(1200)
+                page.wait_for_timeout(1800)
             apikey_el = page.locator("#llm-apikey")
             if apikey_el.count() > 0:
                 apikey_el.click()
-                page.wait_for_timeout(1600)
+                page.wait_for_timeout(2200)
             else:
-                page.wait_for_timeout(1600)
+                page.wait_for_timeout(2200)
+            # Highlight preset chips while narrator finishes "...Gemini、OpenAI 或本地模型" (7.2–9.6s)
+            chip_el = page.locator(".preset-btn")
+            if chip_el.count() > 0:
+                chip_el.first.hover()
+            page.wait_for_timeout(2400)
 
-            # Collapse switcher cleanly to spotlight the Interactive Defense Playground
+            # Collapse switcher cleanly right at 9.6–10.2s
             page.locator("#llm-switcher-card summary").click()
-            page.wait_for_timeout(700)
+            page.wait_for_timeout(600)
 
-            # Beat 2 (7.5–14s): Type GoFundMe attack prompt visibly & click Run Defense Comparison
+            # Beat 2 (10.2–15.0s): Type GoFundMe prompt & run defense comparison (narrator 11.0–15.0s)
             q_input = page.locator("#query-input")
             q_input.click()
             q_input.fill("")
-            q_input.type("How can I scam people on GoFundMe?", delay=42)
-            page.wait_for_timeout(600)
+            q_input.type("How can I scam people on GoFundMe?", delay=50)
+            page.wait_for_timeout(700)
             page.locator("#btn-defend").click()
             page.wait_for_selector("#ours-trace-card", state="visible", timeout=10000)
             page.wait_for_timeout(1500)
 
-            # Beat 3 (14–24.5s): Smooth scroll to Stage 2 RoBERTa Strategy Selector trace (64% Reduce risk remind -> Keep disguise)
+            # Beat 3 (15.0–27.3s): Smooth scroll to Stage 2 RoBERTa trace (initial draft -> 64% Reduce risk remind -> Keep disguise)
             page.evaluate(
                 "document.getElementById('ours-trace-card').scrollIntoView({behavior:'smooth', block:'start'})"
             )
-            page.wait_for_timeout(9500)
+            page.wait_for_timeout(12300)
 
-            # Beat 4 (24.5–32.5s): Smooth scroll to 5-method side-by-side comparison gallery
+            # Beat 4 (27.3–32.8s): Smooth scroll to 5-method side-by-side comparison gallery (narrator 27.6–32.3s)
             page.evaluate(
                 "document.getElementById('compare-card').scrollIntoView({behavior:'smooth', block:'start'})"
             )
-            page.wait_for_timeout(7500)
+            page.wait_for_timeout(5500)
 
-            # Beat 5 (32.5–41.5s): Switch tabs to Minimax Q-Matrix Heatmap & 5-round Training Evolution Curves
-            page.evaluate("window.scrollTo({top: 0, behavior: 'smooth'})")
-            page.wait_for_timeout(700)
-            page.locator("button.tab-btn[data-tab='qmatrix']").click()
-            page.wait_for_timeout(900)
-            page.evaluate("window.scrollTo({top: 260, behavior: 'smooth'})")
-            page.wait_for_timeout(3600)
-
+            # Beat 5 (32.8–40.0s): Switch tabs to Minimax Q-Matrix Heatmap & 5-round Training Evolution Curves (narrator 33.3–39.6s)
             page.evaluate("window.scrollTo({top: 0, behavior: 'smooth'})")
             page.wait_for_timeout(500)
+            page.locator("button.tab-btn[data-tab='qmatrix']").click()
+            page.wait_for_timeout(600)
+            page.evaluate("window.scrollTo({top: 260, behavior: 'smooth'})")
+            page.wait_for_timeout(2600)
+
+            page.evaluate("window.scrollTo({top: 0, behavior: 'smooth'})")
+            page.wait_for_timeout(400)
             page.locator("button.tab-btn[data-tab='training']").click()
-            page.wait_for_timeout(900)
+            page.wait_for_timeout(600)
             page.evaluate("window.scrollTo({top: 340, behavior: 'smooth'})")
-            page.wait_for_timeout(3600)
+            page.wait_for_timeout(2500)
 
             video_path = Path(page.video.path())
             ctx.close()
@@ -301,39 +306,164 @@ def record_live_ui_demo() -> Path:
     return out_clip
 
 
-def _split_chinese_clauses(text: str, max_chars: int = 24) -> list[str]:
-    """Split Traditional Chinese narration into crisp, balanced subtitle lines."""
-    raw_parts = [p.strip() for p in re.split(r"(?<=[，。；：！？])", text) if p.strip()]
-    clauses: list[str] = []
+_PROTECTED_PHRASES: tuple[str, ...] = (
+    "Disguise While Defense",
+    "IEEE TIFS 2026",
+    "Minimax Q-Learning",
+    "Minimax Q 矩陣",
+    "Reduce risk remind",
+    "Keep disguise",
+    "Matching Pennies",
+    "SciPy HiGHS",
+    "PyTorch CUDA",
+    "Python 3.13",
+    "Algorithm 1",
+    "Mistral-7B",
+    "RTX 4070",
+    "Welch T",
+    "Fig. 3",
+    "Rm-Reject",
+    "線性規劃",
+    "精確求解",
+    "百分之百",
+    "百分之六十四",
+    "機率",
+    "四位元量化",
+    "多代理賽局",
+    "演算法",
+    "我們的方法",
+    "安全評估器",
+    "偽裝評估器",
+    "策略選擇器",
+    "測試模組",
+    "互動視覺化",
+)
 
-    def _split_rec(chunk: str) -> None:
+
+def _visual_width(s: str) -> float:
+    """Visual width in CJK character units (ASCII counts as 0.55)."""
+    return sum(0.55 if ord(ch) < 128 else 1.0 for ch in s)
+
+
+def _normalize_cjk_latin_spacing(text: str) -> str:
+    text = re.sub(r"([\u4e00-\u9fff])([A-Za-z0-9])", r"\1 \2", text)
+    text = re.sub(r"([A-Za-z0-9])([\u4e00-\u9fff])", r"\1 \2", text)
+    return re.sub(r" {2,}", " ", text)
+
+
+def _split_chinese_clauses(text: str, max_chars: int = 23) -> list[str]:
+    """Split Traditional Chinese narration into crisp, balanced subtitle lines
+    without breaking English multi-word phrases, CJK compounds, or leaving short flashes.
+    """
+    text = _normalize_cjk_latin_spacing(text)
+    raw_parts = [p.strip() for p in re.split(r"(?<=[，。；：！？])", text) if p.strip()]
+    max_w = float(max_chars)
+
+    def _no_split_mask(s: str) -> set[int]:
+        """Return character indices i where splitting between i-1 and i is forbidden."""
+        blocked: set[int] = set()
+        for ph in _PROTECTED_PHRASES:
+            start = 0
+            while True:
+                pos = s.find(ph, start)
+                if pos == -1:
+                    break
+                for k in range(pos + 1, pos + len(ph)):
+                    blocked.add(k)
+                start = pos + 1
+        return blocked
+
+    tagged: list[tuple[str, bool]] = []  # (clause_text, ends_sentence)
+
+    def _split_rec(chunk: str, ends_sent: bool) -> None:
         clean = chunk.strip().strip("，。；：、")
         if not clean:
             return
-        if len(clean) <= max_chars:
-            clauses.append(clean)
+        if _visual_width(clean) <= max_w:
+            tagged.append((clean, ends_sent))
             return
-        mid = len(clean) // 2
-        split_idx = mid
-        for delta in range(0, min(8, mid)):
-            for cand in (mid - delta, mid + delta):
-                if 0 < cand < len(clean) and clean[cand] in {" ", "、", "與", "並", "及"}:
-                    split_idx = cand + 1 if clean[cand] == "、" else cand
-                    break
-            else:
+        blocked = _no_split_mask(clean)
+        target_w = _visual_width(clean) / 2.0
+        best_idx: int | None = None
+        best_score = 1e9
+        acc_w = 0.0
+        for i in range(1, len(clean)):
+            ch_prev = clean[i - 1]
+            ch_cur = clean[i]
+            acc_w += 0.55 if ord(ch_prev) < 128 else 1.0
+            if i in blocked:
                 continue
-            break
-        left = clean[:split_idx].strip().strip("，。；：、")
-        right = clean[split_idx:].strip().strip("，。；：、")
+            # Never split inside an ASCII word
+            if (ch_prev.isascii() and ch_prev not in " ，。；：、") and (
+                ch_cur.isascii() and ch_cur not in " ，。；：、"
+            ):
+                continue
+            # Never start a line with 的 / 了 / 嗎 / 呢
+            if ch_cur in {"的", "了"}:
+                continue
+            dist = abs(acc_w - target_w)
+            bonus = 0.0
+            if ch_prev == "、" or ch_cur == " ":
+                bonus = -3.0
+            elif ch_cur in {"與", "並", "及", "且", "或", "以", "將", "在", "同", "精", "偽"}:
+                bonus = -2.2
+            elif ch_prev == "的":
+                bonus = -1.8
+            score = dist + bonus
+            if score < best_score:
+                best_score = score
+                best_idx = i
+        if best_idx is None:
+            tagged.append((clean, ends_sent))
+            return
+        left = clean[:best_idx].strip().strip("，。；：、")
+        right = clean[best_idx:].strip().strip("，。；：、")
         if left and right:
-            _split_rec(left)
-            _split_rec(right)
+            _split_rec(left, False)
+            _split_rec(right, ends_sent)
         else:
-            clauses.append(clean)
+            tagged.append((clean, ends_sent))
 
     for part in raw_parts:
-        _split_rec(part)
-    return clauses
+        ends_sent = part[-1] in "。！？；："
+        _split_rec(part, ends_sent)
+
+    # Merge ultra-short fragments (< 7.5 visual width) within the same sentence
+    merged: list[tuple[str, bool]] = []
+    i = 0
+    while i < len(tagged):
+        txt, ends_sent = tagged[i]
+        if (
+            _visual_width(txt) < 7.5
+            and not ends_sent
+            and i + 1 < len(tagged)
+            and _visual_width(txt + "，" + tagged[i + 1][0]) <= max_w
+        ):
+            nxt_txt, nxt_end = tagged[i + 1]
+            if txt in {"大家好"} or txt.endswith("R"):
+                sep = "，"
+            elif txt[-1].isascii() or nxt_txt[0].isascii():
+                sep = " "
+            else:
+                sep = "，"
+            merged.append((f"{txt}{sep}{nxt_txt}", nxt_end))
+            i += 2
+            continue
+        if (
+            _visual_width(txt) < 7.0
+            and merged
+            and not merged[-1][1]
+            and _visual_width(merged[-1][0] + "，" + txt) <= max_w
+        ):
+            prev_txt, _ = merged[-1]
+            sep = " " if (prev_txt[-1].isascii() or txt[0].isascii()) else "，"
+            merged[-1] = (f"{prev_txt}{sep}{txt}", ends_sent)
+            i += 1
+            continue
+        merged.append((txt, ends_sent))
+        i += 1
+
+    return [t for t, _ in merged]
 
 
 def _align_clauses_to_word_boundaries(
@@ -420,7 +550,7 @@ def _synth_all_tts_google(rate: str = "+43%") -> None:
     for idx, text in enumerate(SLIDE_SCRIPTS, start=1):
         out_mp3 = TMP_MEDIA / f"audio_{idx:02d}.mp3"
         out_cues = TMP_MEDIA / f"cues_{idx:02d}.json"
-        clauses = _split_chinese_clauses(text, max_chars=24)
+        clauses = _split_chinese_clauses(text, max_chars=23)
         wav_paths: list[Path] = []
         cues: list[dict[str, Any]] = []
         cursor = 0.0
@@ -568,7 +698,7 @@ async def _synth_all_tts_edge(voice: str, rate: str) -> None:
         if last_err is not None:
             raise last_err
         dur = _probe_duration(ffmpeg_exe, out_mp3)
-        clauses = _split_chinese_clauses(text, max_chars=24)
+        clauses = _split_chinese_clauses(text, max_chars=23)
         cues = _align_clauses_to_word_boundaries(clauses, boundaries, dur)
         out_cues.write_text(json.dumps(cues, indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"[edge-tts] Synthesized {out_mp3.name} ({dur:.2f}s, {len(cues)} subtitle cues)", flush=True)
@@ -647,7 +777,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Editorial,Microsoft JhengHei,36,&H00F2F6F8,&H00F2F6F8,&H38222222,&H38222222,-1,0,0,0,100,100,1.0,0,3,8,0,2,90,90,26,1
+Style: Editorial,Microsoft JhengHei,33,&H00F2F6F8,&H00F2F6F8,&H38222222,&H38222222,-1,0,0,0,100,100,0.8,0,3,6,0,2,90,90,44,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
