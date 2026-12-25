@@ -46,10 +46,10 @@ RGB_MUTED = RGBColor(0x66, 0x62, 0x5C)
 RGB_MATCHA = RGBColor(0x4E, 0x6B, 0x56)
 RGB_MATCHA_DARK = RGBColor(0x2E, 0x47, 0x35)
 
-FONT_BODY_EA = "Microsoft JhengHei"
-FONT_BODY_LATIN = "Calibri"
-FONT_SERIF_EA = "PMingLiU"
-FONT_SERIF_LATIN = "Georgia"
+FONT_BODY_EA = "標楷體"
+FONT_BODY_LATIN = "Times New Roman"
+FONT_SERIF_EA = "標楷體"
+FONT_SERIF_LATIN = "Times New Roman"
 FONT_MONO = "Consolas"
 FONT_MATH = "Cambria Math"
 
