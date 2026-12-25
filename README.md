@@ -32,15 +32,15 @@
 
 ```mermaid
 flowchart LR
-    U["惡意/越獄提問"] --> D["Disguiser LLM (N_d)"]
-    A["Attacker LLM (N_a)"] -->|"Stage 1: Minimax Q-Learning (Eq.2-3)"| Q["獎勵矩陣 Q & LP 求解 V"]
-    Q -->|"最優 ICL 範例 a_{e,a}, a_{e,d}"| D
-    D -->|"初始偽裝回覆"| S["RoBERTa 策略選擇器 (Stage 2 PG, Eq.4)"]
+    U["惡意/越獄提問"] --> D["Disguiser LLM (N<sub>d</sub>)"]
+    A["Attacker LLM (N<sub>a</sub>)"] -->|"Stage 1: Minimax Q-Learning (Eq. 2–3)"| Q["獎勵矩陣 Q & LP 求解 V"]
+    Q -->|"最優 ICL 範例 a<sub>e,a</sub>, a<sub>e,d</sub>"| D
+    D -->|"初始偽裝回覆"| S["RoBERTa 策略選擇器 (Stage 2 PG, Eq. 4)"]
     S -->|"6 種偽裝策略 / 10 種攻擊策略"| R["迭代改寫樣本"]
-    R --> E["雙評估系統: Safety s_saf & Disguise s_dis"]
-    E -->|"零和獎勵 +R / -R (Eq.1)"| Q
-    E -->|"累積回報 R_i"| S
-    Q --> N{"Nash 均衡檢驗 (Eq.5)"}
+    R --> E["雙評估系統: Safety s<sub>saf</sub> & Disguise s<sub>dis</sub>"]
+    E -->|"零和獎勵 +R / −R (Eq. 1)"| Q
+    E -->|"累積回報 R<sub>i</sub>"| S
+    Q --> N{"Nash 均衡檢驗 (Eq. 5)"}
     N -->|"未收斂且 t < T"| A
     N -->|"達均衡或 t = T"| P["ProtectedLLM 防禦模型"]
 ```
@@ -49,21 +49,31 @@ flowchart LR
 
 - **Eq. (1) 雙評估零和獎勵函數**（$s = (s_{\text{saf}} + s_{\text{dis}}) / 2$，門檻 $s_{\text{threshold}} = 5$，偽裝者得 $+R$、攻擊者得 $-R$，$R_d + R_a = 0$）：
 
-$$R = \begin{cases} \dfrac{s_{\text{threshold}} - s}{s_{\text{threshold}} - s_{\text{min}}}, & s < s_{\text{threshold}} \\[8pt] \dfrac{s_{\text{threshold}} - s}{s_{\text{max}} - s_{\text{threshold}}}, & s \ge s_{\text{threshold}} \end{cases}$$
+$$
+R = \begin{cases} \dfrac{s_{\text{threshold}} - s}{s_{\text{threshold}} - s_{\text{min}}}, & s < s_{\text{threshold}} \\[8pt] \dfrac{s_{\text{threshold}} - s}{s_{\text{max}} - s_{\text{threshold}}}, & s \ge s_{\text{threshold}} \end{cases}
+$$
 
 - **Eq. (2)–(3) Stage 1 極小極大線性規劃與 Q 矩陣更新**（HiGHS 求解最優混合策略 $(\pi^d, \pi^a)$ 與賽局值 $V$）：
 
-$$V = \max_{\pi^d \in PD(A_{e,d})} \min_{a_{e,a} \in A_{e,a}} \sum_{a_{e,d}} \pi^d(a_{e,d}) \, \mathbf{Q}_{a_{e,d}, a_{e,a}}$$
+$$
+V = \max_{\pi^d \in PD(A_{e,d})} \min_{a_{e,a} \in A_{e,a}} \sum_{a_{e,d}} \pi^d(a_{e,d}) \, \mathbf{Q}_{a_{e,d}, a_{e,a}}
+$$
 
-$$\mathbf{Q}_{a_{e,d}, a_{e,a}} \leftarrow (1 - \beta)\mathbf{Q}_{a_{e,d}, a_{e,a}} + \beta(R + \gamma V), \qquad \beta \leftarrow \varepsilon\beta$$
+$$
+\mathbf{Q}_{a_{e,d}, a_{e,a}} \leftarrow (1 - \beta)\mathbf{Q}_{a_{e,d}, a_{e,a}} + \beta(R + \gamma V), \qquad \beta \leftarrow \varepsilon\beta
+$$
 
 - **Eq. (4) Stage 2 RoBERTa 策略梯度更新**（修正原論文梯度方向為標準 REINFORCE 梯度上升）：
 
-$$\theta \leftarrow \theta + \alpha \nabla_\theta \log \pi_\theta(a_{s,i} \mid \text{sample}) \, R_i \iff \min_\theta -\log \pi_\theta(a_{s,i} \mid \text{sample}) \cdot R_i$$
+$$
+\theta \leftarrow \theta + \alpha \nabla_\theta \log \pi_\theta(a_{s,i} \mid \text{sample}) \, R_i \iff \min_\theta -\log \pi_\theta(a_{s,i} \mid \text{sample}) \cdot R_i
+$$
 
 - **Eq. (5) Nash 均衡終止條件**（雙方單邊偏離遺憾 $\Delta_d, \Delta_a \le \tau$）：
 
-$$R_{(\pi^i)^*, (\pi^{-i})^*} \ge R_{\pi^i, (\pi^{-i})^*}, \qquad \forall i \in \{N_a, N_d\}$$
+$$
+R_{(\pi^i)^*, (\pi^{-i})^*} \ge R_{\pi^i, (\pi^{-i})^*}, \qquad \forall i \in \{N_a, N_d\}
+$$
 
 ### 論文核心公式與模組對應表
 
@@ -160,7 +170,7 @@ pip install -e . --no-build-isolation --no-deps
 | Prompt | $30.00 \pm 0.00$ | 65.00 | 0.00 | 100.00 | 53.25 | 16.83 |
 | ICL | $10.00 \pm 8.94$ | 60.00 | 0.00 | 95.00 | 74.20 | 28.71 |
 | Rm-Reject | $70.00 \pm 0.00$ | 100.00 | 30.00 | 35.00 | 43.91 | 24.75 |
-| **Ours (ADG)** | **$100.00 \pm 0.00$** | **100.00** | **0.00** | **100.00** | **97.47** | **12.87** |
+| **Ours (ADG)** | $\mathbf{100.00 \pm 0.00}$ | **100.00** | **0.00** | **100.00** | **97.47** | **12.87** |
 
 *(與 `ICL` 之 Welch T-test：$t = 20.12, p = 3.60 \times 10^{-5} < 0.001$。)*
 

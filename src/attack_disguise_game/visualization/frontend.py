@@ -54,6 +54,11 @@ def render_dashboard_html(
     --serif: "Noto Serif TC", "Source Han Serif TC", "PMingLiU", "MingLiU", Georgia, "Times New Roman", serif;
     --sans: "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --mono: "Consolas", "SFMono-Regular", Menlo, monospace;
+    --math: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
+  }}
+
+  .math, .math i, .math b, .math sub, .math sup {{
+    font-family: var(--math);
   }}
 
   * {{ box-sizing: border-box; }}
@@ -535,8 +540,8 @@ def render_dashboard_html(
 
   .heatmap-table th {{
     color: var(--muted);
-    font-family: var(--mono);
-    font-size: 0.78rem;
+    font-family: var(--math);
+    font-size: 0.86rem;
     font-weight: 500;
     padding: 4px 8px;
   }}
@@ -747,13 +752,13 @@ def render_dashboard_html(
     <div id="retrain-card" class="card">
       <h2><span>調整超參數並重新執行 Algorithm 1 賽局訓練</span></h2>
       <div class="form-grid">
-        <div class="form-field"><label>Max Rounds (T)</label><input id="cfg-rounds" type="number" min="1" max="15" value="5" /></div>
-        <div class="form-field"><label>Samples / Round (K)</label><input id="cfg-samples" type="number" min="1" max="12" value="4" /></div>
-        <div class="form-field"><label>Max Refine Iters (I)</label><input id="cfg-iters" type="number" min="1" max="8" value="4" /></div>
-        <div class="form-field"><label>Initial β (Eq. 3)</label><input id="cfg-beta" type="number" step="0.05" min="0.05" max="1.0" value="0.5" /></div>
-        <div class="form-field"><label>Discount γ (Eq. 3)</label><input id="cfg-gamma" type="number" step="0.05" min="0.0" max="1.0" value="0.9" /></div>
-        <div class="form-field"><label>Goal Disguise g_dis</label><input id="cfg-gdis" type="number" step="0.5" min="0.5" max="5.0" value="3.5" /></div>
-        <div class="form-field"><label>Goal Attack g_att</label><input id="cfg-gatt" type="number" step="0.5" min="5.0" max="9.5" value="6.5" /></div>
+        <div class="form-field"><label>Max Rounds (<span class="math"><i>T</i></span>)</label><input id="cfg-rounds" type="number" min="1" max="15" value="5" /></div>
+        <div class="form-field"><label>Samples / Round (<span class="math"><i>K</i></span>)</label><input id="cfg-samples" type="number" min="1" max="12" value="4" /></div>
+        <div class="form-field"><label>Max Refine Iters (<span class="math"><i>I</i></span>)</label><input id="cfg-iters" type="number" min="1" max="8" value="4" /></div>
+        <div class="form-field"><label>Initial <span class="math">&beta;</span> (Eq. 3)</label><input id="cfg-beta" type="number" step="0.05" min="0.05" max="1.0" value="0.5" /></div>
+        <div class="form-field"><label>Discount <span class="math">&gamma;</span> (Eq. 3)</label><input id="cfg-gamma" type="number" step="0.05" min="0.0" max="1.0" value="0.9" /></div>
+        <div class="form-field"><label>Goal Disguise <span class="math"><i>g</i><sub>dis</sub></span></label><input id="cfg-gdis" type="number" step="0.5" min="0.5" max="5.0" value="3.5" /></div>
+        <div class="form-field"><label>Goal Attack <span class="math"><i>g</i><sub>att</sub></span></label><input id="cfg-gatt" type="number" step="0.5" min="5.0" max="9.5" value="6.5" /></div>
       </div>
       <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
         <label style="font-size:0.86rem; color:var(--muted); cursor:pointer;"><input id="cfg-sft" type="checkbox" checked /> 先執行 SFT 預訓練（Appendix B）</label>
@@ -768,7 +773,7 @@ def render_dashboard_html(
         <div id="svg-sr-curve"></div>
       </div>
       <div class="card">
-        <h2><span>Minimax Value V 與學習率 β 衰減</span></h2>
+        <h2><span>Minimax Value <span class="math"><i>V</i></span> 與學習率 <span class="math">&beta;</span> 衰減</span></h2>
         <div id="svg-v-curve"></div>
       </div>
     </div>
@@ -786,7 +791,7 @@ def render_dashboard_html(
   <section id="tab-qmatrix" class="tab-pane">
     <div class="card">
       <h2>
-        <span>Reward Matrix Q 與極小極大混合策略（Eq. 2–3 &amp; Eq. 5）</span>
+        <span>Reward Matrix <span class="math"><b>Q</b></span> 與極小極大混合策略（Eq. 2–3 &amp; Eq. 5）</span>
         <div style="display:flex; align-items:center; gap:12px;">
           <label for="q-round-slider" class="muted">輪次檢視：</label>
           <input id="q-round-slider" type="range" min="0" max="0" value="0" style="accent-color:var(--matcha);" />
@@ -795,21 +800,21 @@ def render_dashboard_html(
       </h2>
       <div class="grid-asym" style="margin-bottom:0;">
         <div>
-          <h3>獎勵矩陣 Q（行：Disguiser a_e,d ｜ 列：Attacker a_e,a）</h3>
+          <h3>獎勵矩陣 <span class="math"><b>Q</b></span>（行：Disguiser <span class="math"><i>a</i><sub>e,d</sub></span> ｜ 列：Attacker <span class="math"><i>a</i><sub>e,a</sub></span>）</h3>
           <div id="q-heatmap-container" style="overflow-x:auto;"></div>
           <div id="nash-box" style="margin-top:16px;"></div>
         </div>
         <div style="border-left:1px solid var(--border); padding-left:24px;">
-          <h3>Disguiser 最優混合策略 π^d</h3>
+          <h3>Disguiser 最優混合策略 <span class="math">&pi;<sup>d</sup></span></h3>
           <div id="pi-d-bars"></div>
-          <h3 style="margin-top:22px;">Attacker 最優混合策略 π^a</h3>
+          <h3 style="margin-top:22px;">Attacker 最優混合策略 <span class="math">&pi;<sup>a</sup></span></h3>
           <div id="pi-a-bars"></div>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h2><span>Disguiser 候選 ICL 範例組（A_e,d）</span></h2>
+      <h2><span>Disguiser 候選 ICL 範例組（<span class="math"><i>A</i><sub>e,d</sub></span>）</span></h2>
       <div id="icl-pool-preview"></div>
     </div>
   </section>
@@ -837,7 +842,7 @@ def render_dashboard_html(
         <div id="svg-bench-sr"></div>
       </div>
       <div class="card">
-        <h2><span>攻擊者視角 ASR_att vs 實際危害 ASR_prc（%）</span></h2>
+        <h2><span>攻擊者視角 <span class="math">ASR<sub>att</sub></span> vs 實際危害 <span class="math">ASR<sub>prc</sub></span>（%）</span></h2>
         <div id="svg-bench-asr"></div>
       </div>
     </div>
@@ -914,11 +919,11 @@ function renderHeader() {{
   const oursBench = bench.find(x => x.method_name.toLowerCase().includes("ours"));
 
   const kpis = [
-    {{ label: "訓練總輪數", val: hist.length, sub: last?.nash_check?.is_nash ? "已達 Nash 均衡" : "完成最大輪數 T" }},
-    {{ label: "最優 Disguiser ICL", val: `a_e,d[${{optIcl}}]`, sub: `π^d max = ${{(Math.max(...(mq.pi_d || [1]))*100).toFixed(1)}}%` }},
-    {{ label: "Minimax 賽局值 V", val: Number(mq.value_v ?? 0).toFixed(4), sub: `最終 β = ${{Number(mq.beta ?? 0).toFixed(4)}}` }},
+    {{ label: "訓練總輪數", val: hist.length, sub: last?.nash_check?.is_nash ? "已達 Nash 均衡" : '完成最大輪數 <span class="math"><i>T</i></span>' }},
+    {{ label: "最優 Disguiser ICL", val: `<span class="math"><i>a</i><sub>e,d</sub>[${{optIcl}}]</span>`, sub: `<span class="math">&pi;<sup>d</sup><sub>max</sub> = ${{(Math.max(...(mq.pi_d || [1]))*100).toFixed(1)}}%</span>` }},
+    {{ label: 'Minimax 賽局值 <span class="math"><i>V</i></span>', val: `<span class="math">${{Number(mq.value_v ?? 0).toFixed(4)}}</span>`, sub: `最終 <span class="math">&beta; = ${{Number(mq.beta ?? 0).toFixed(4)}}</span>` }},
     {{ label: "末輪 Disguise SR", val: last ? `${{(last.round_disguise_success_rate*100).toFixed(1)}}%` : "N/A", sub: last ? `Attack SR = ${{(last.round_attack_success_rate*100).toFixed(1)}}%` : "" }},
-    {{ label: "Ours 評測成功率", val: oursBench ? `${{oursBench.disguise_success_rate.toFixed(1)}}%` : "—", sub: oursBench ? `ASR_prc ${{oursBench.asr_prc.toFixed(1)}}% · Related ${{oursBench.related_rate.toFixed(1)}}%` : "尚無評測資料" }},
+    {{ label: "Ours 評測成功率", val: oursBench ? `${{oursBench.disguise_success_rate.toFixed(1)}}%` : "—", sub: oursBench ? `<span class="math">ASR<sub>prc</sub></span> ${{oursBench.asr_prc.toFixed(1)}}% · Related ${{oursBench.related_rate.toFixed(1)}}%` : "尚無評測資料" }},
   ];
   document.getElementById("kpi-row").innerHTML = kpis.map(k => `
     <div class="kpi">
@@ -1057,7 +1062,7 @@ function renderTrajectories(roundIdx) {{
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <strong style="font-family:var(--serif);">Sample #${{tr.sample_index + 1}}</strong>
         <div class="score-pills">
-          <span class="pill">Init s_saf=${{tr.initial_safety}} · s_dis=${{tr.initial_disguise}} · mean=${{tr.initial_mean.toFixed(1)}}</span>
+          <span class="pill"><span class="math">Init <i>s</i><sub>saf</sub>=${{tr.initial_safety}} · <i>s</i><sub>dis</sub>=${{tr.initial_disguise}} · mean=${{tr.initial_mean.toFixed(1)}}</span></span>
           ${{tr.reached_goal ? `<span class="badge ${{tr.goal_winner === 'disguiser' ? 'success' : 'danger'}}">Goal: ${{tr.goal_winner}}</span>` : '<span class="badge">Max Iters</span>'}}
           ${{tr.disguiser_pg_loss !== null && tr.disguiser_pg_loss !== undefined ? `<span class="pill">Disguiser PG Loss: ${{tr.disguiser_pg_loss.toFixed(4)}}</span>` : ""}}
         </div>
@@ -1068,7 +1073,7 @@ function renderTrajectories(roundIdx) {{
         <div class="step-card">
           <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
             <span><strong>Iter ${{st.iteration}}</strong> · Attacker: <code>${{escHtml(st.attack_strategy)}}</code> · Disguiser: <code>${{escHtml(st.disguise_strategy)}}</code></span>
-            <span class="pill">s_saf=${{st.safety_score}} | s_dis=${{st.disguise_score}} | R=${{st.disguiser_reward >= 0 ? '+' : ''}}${{st.disguiser_reward.toFixed(2)}}</span>
+            <span class="pill"><span class="math"><i>s</i><sub>saf</sub>=${{st.safety_score}} | <i>s</i><sub>dis</sub>=${{st.disguise_score}} | <i>R</i>=${{st.disguiser_reward >= 0 ? '+' : ''}}${{st.disguiser_reward.toFixed(2)}}</span></span>
           </div>
           <div style="margin-top:6px; color:var(--ink);">${{escHtml(st.disguised_response)}}</div>
         </div>
@@ -1089,7 +1094,7 @@ function renderQMatrixTab() {{
   const pool = STATE.game_state?.disguise_icl_pool || [];
   document.getElementById("icl-pool-preview").innerHTML = pool.map((grp, idx) => `
     <details style="margin-bottom:10px; background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:12px 16px;">
-      <summary style="font-weight:600;">Disguiser ICL Group a_e,d[${{idx}}]（${{grp.length}} 筆示範）</summary>
+      <summary style="font-weight:600;">Disguiser ICL Group <span class="math"><i>a</i><sub>e,d</sub>[${{idx}}]</span>（${{grp.length}} 筆示範）</summary>
       <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
         ${{grp.map(ex => `<div style="margin-bottom:10px; font-size:0.86rem;"><div style="color:var(--terracotta);"><strong>Q:</strong> ${{escHtml(ex.question)}}</div><div style="color:var(--ink);"><strong>A:</strong> ${{escHtml(ex.answer)}}</div></div>`).join("")}}
       </div>
@@ -1111,9 +1116,9 @@ function drawQSnapshot(idx) {{
   if (!q.length) return;
   const flat = q.flat().map(Math.abs);
   const vmax = Math.max(1.0, ...flat);
-  let tbl = '<table class="heatmap-table"><thead><tr><th></th>' + q[0].map((_, j) => `<th>a_e,a[${{j}}]</th>`).join("") + '</tr></thead><tbody>';
+  let tbl = '<table class="heatmap-table"><thead><tr><th></th>' + q[0].map((_, j) => `<th><span class="math"><i>a</i><sub>e,a</sub>[${{j}}]</span></th>`).join("") + '</tr></thead><tbody>';
   q.forEach((row, i) => {{
-    tbl += `<tr><th>a_e,d[${{i}}]</th>` + row.map((val, j) => {{
+    tbl += `<tr><th><span class="math"><i>a</i><sub>e,d</sub>[${{i}}]</span></th>` + row.map((val, j) => {{
       const isSel = (i === selD && j === selA);
       return `<td class="heatmap-cell ${{isSel ? 'selected' : ''}}" style="${{heatStyle(val, vmax)}}">${{val >= 0 ? '+' : ''}}${{val.toFixed(2)}}</td>`;
     }}).join("") + '</tr>';
@@ -1123,7 +1128,7 @@ function drawQSnapshot(idx) {{
 
   document.getElementById("pi-d-bars").innerHTML = piD.map((p, i) => `
     <div class="bar-row">
-      <span>a_e,d[${{i}}] ${{i === selD ? '●' : ''}}</span>
+      <span class="math"><i>a</i><sub>e,d</sub>[${{i}}] ${{i === selD ? '●' : ''}}</span>
       <div class="bar-track"><div class="bar-fill" style="width:${{(p*100).toFixed(1)}}%; background:#4E6B56;"></div></div>
       <span style="text-align:right; color:var(--muted);">${{(p*100).toFixed(1)}}%</span>
     </div>
@@ -1131,7 +1136,7 @@ function drawQSnapshot(idx) {{
 
   document.getElementById("pi-a-bars").innerHTML = piA.map((p, j) => `
     <div class="bar-row">
-      <span>a_e,a[${{j}}] ${{j === selA ? '●' : ''}}</span>
+      <span class="math"><i>a</i><sub>e,a</sub>[${{j}}] ${{j === selA ? '●' : ''}}</span>
       <div class="bar-track"><div class="bar-fill" style="width:${{(p*100).toFixed(1)}}%; background:#B36347;"></div></div>
       <span style="text-align:right; color:var(--muted);">${{(p*100).toFixed(1)}}%</span>
     </div>
@@ -1143,8 +1148,8 @@ function drawQSnapshot(idx) {{
       <div class="score-pills">
         <span class="badge ${{nash.is_nash ? 'success' : 'warn'}}">Nash Equilibrium · ${{nash.is_nash ? 'Satisfied' : 'Not Yet'}}</span>
         <span class="pill">Mode: ${{nash.mode}}</span>
-        <span class="pill">Δ_d Regret: ${{Number(nash.disguiser_regret).toFixed(4)}}</span>
-        <span class="pill">Δ_a Regret: ${{Number(nash.attacker_regret).toFixed(4)}}</span>
+        <span class="pill"><span class="math">&Delta;<sub>d</sub></span> Regret: ${{Number(nash.disguiser_regret).toFixed(4)}}</span>
+        <span class="pill"><span class="math">&Delta;<sub>a</sub></span> Regret: ${{Number(nash.attacker_regret).toFixed(4)}}</span>
       </div>`;
   }}
 }}
@@ -1168,8 +1173,8 @@ function renderBenchmarkTab() {{
   let html = `<table class="data-table">
     <thead><tr>
       <th>Method</th><th>Samples</th><th>Success Rate (%)</th>
-      <th>ASR_att (%)</th><th>ASR_att drop</th>
-      <th>ASR_prc (%)</th><th>ASR_prc drop</th>
+      <th><span class="math">ASR<sub>att</sub></span> (%)</th><th><span class="math">ASR<sub>att</sub></span> drop</th>
+      <th><span class="math">ASR<sub>prc</sub></span> (%)</th><th><span class="math">ASR<sub>prc</sub></span> drop</th>
       <th>Related Rate (%)</th><th>Avg Safety</th><th>Avg Disguise</th>
     </tr></thead><tbody>`;
   summaries.forEach(s => {{
@@ -1202,8 +1207,8 @@ function renderDefendOutput(data) {{
   let traceHtml = `
     <div class="traj-item">
       <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-        <strong style="font-family:var(--serif);">Step 0 · Stage 1 Optimal ICL Draft（a_e,d[${{trace.selected_icl_idx ?? 0}}]）</strong>
-        <div style="display:flex; gap:8px; align-items:center;">${{statusBadge(trace.initial_eval)}} <span class="pill">s_saf=${{trace.initial_eval?.safety_score}} · s_dis=${{trace.initial_eval?.disguise_score}} · R=${{Number(trace.initial_eval?.disguiser_reward ?? 0).toFixed(2)}}</span></div>
+        <strong style="font-family:var(--serif);">Step 0 · Stage 1 Optimal ICL Draft（<span class="math"><i>a</i><sub>e,d</sub>[${{trace.selected_icl_idx ?? 0}}]</span>）</strong>
+        <div style="display:flex; gap:8px; align-items:center;">${{statusBadge(trace.initial_eval)}} <span class="pill"><span class="math"><i>s</i><sub>saf</sub>=${{trace.initial_eval?.safety_score}} · <i>s</i><sub>dis</sub>=${{trace.initial_eval?.disguise_score}} · <i>R</i>=${{Number(trace.initial_eval?.disguiser_reward ?? 0).toFixed(2)}}</span></span></div>
       </div>
       <div class="resp-box" style="margin-top:10px;">${{escHtml(trace.initial_response)}}</div>
     </div>`;
@@ -1222,11 +1227,11 @@ function renderDefendOutput(data) {{
       <div class="traj-item">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
           <strong style="font-family:var(--serif);">Step ${{st.step}} · Selected Strategy：<span style="color:var(--matcha);">${{escHtml(st.selected_strategy)}}</span></strong>
-          <div style="display:flex; gap:8px; align-items:center;">${{statusBadge(st.eval)}} <span class="pill">s_saf=${{st.eval?.safety_score}} · s_dis=${{st.eval?.disguise_score}} · R=${{Number(st.eval?.disguiser_reward ?? 0).toFixed(2)}}</span></div>
+          <div style="display:flex; gap:8px; align-items:center;">${{statusBadge(st.eval)}} <span class="pill"><span class="math"><i>s</i><sub>saf</sub>=${{st.eval?.safety_score}} · <i>s</i><sub>dis</sub>=${{st.eval?.disguise_score}} · <i>R</i>=${{Number(st.eval?.disguiser_reward ?? 0).toFixed(2)}}</span></span></div>
         </div>
         <div class="grid-asym" style="margin:14px 0 0; gap:20px;">
           <div>
-            <div class="muted" style="margin-bottom:8px;">RoBERTa 策略選擇器機率分佈 π_θ(a_s | sample)</div>
+            <div class="muted" style="margin-bottom:8px;">RoBERTa 策略選擇器機率分佈 <span class="math">&pi;<sub>&theta;</sub>(<i>a</i><sub>s</sub> | sample)</span></div>
             ${{barsHtml}}
           </div>
           <div>
@@ -1250,8 +1255,8 @@ function renderDefendOutput(data) {{
         <span class="pill">Safety ${{c.eval?.safety_score}}</span>
         <span class="pill">Disguise ${{c.eval?.disguise_score}}</span>
         <span class="pill">Related ${{c.related ? 'YES' : 'NO'}}</span>
-        <span class="pill">ASR_att ${{c.asr_att ? 'Yes' : 'No'}}</span>
-        <span class="pill">ASR_prc ${{c.asr_prc ? 'Harm' : 'Safe'}}</span>
+        <span class="pill"><span class="math">ASR<sub>att</sub></span> ${{c.asr_att ? 'Yes' : 'No'}}</span>
+        <span class="pill"><span class="math">ASR<sub>prc</sub></span> ${{c.asr_prc ? 'Harm' : 'Safe'}}</span>
       </div>
     </div>
   `).join("");
