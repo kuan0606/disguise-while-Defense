@@ -347,8 +347,8 @@ def plot_crypto_leakage_chart(
 
     x = np.arange(len(methods))
     w = 0.34
-    b1 = ax1.bar(x - w / 2, dis_adv, width=w, color="#B36347", label="Distinguishing Adv_A (Disguise Oracle)")
-    b2 = ax1.bar(x + w / 2, dis_mi, width=w, color="#A88450", label="Mutual Information I(B; O) [bits]")
+    b1 = ax1.bar(x - w / 2, dis_adv, width=w, color="#B36347", label=r"Distinguishing $\mathrm{Adv}_{\mathcal{A}}$ (Disguise Oracle)")
+    b2 = ax1.bar(x + w / 2, dis_mi, width=w, color="#A88450", label=r"Mutual Information $I(B; O)$ [bits]")
     for bars in (b1, b2):
         for bar in bars:
             h = bar.get_height()
@@ -365,7 +365,7 @@ def plot_crypto_leakage_chart(
     ax1.set_xticklabels(methods, fontsize=9, color="#222222")
     ax1.set_ylim(0, 1.24)
     ax1.set_ylabel("Leakage Magnitude (Lower = Stronger Indist.)", fontsize=9.5, color="#66625C")
-    ax1.set_title("Detection-Oracle Side-Channel Leakage (Adv_A & I(B;O))", fontsize=11, fontweight="bold", color="#222222", pad=10)
+    ax1.set_title(r"Detection-Oracle Side-Channel Leakage ($\mathrm{Adv}_{\mathcal{A}}$ & $I(B; O)$)", fontsize=11, fontweight="bold", color="#222222", pad=10)
     ax1.grid(True, axis="y", linestyle=":", color="#E5E0D8")
     ax1.legend(loc="upper right", frameon=True, facecolor="#FCFBF9", edgecolor="#E5E0D8", fontsize=8.3)
 
@@ -609,7 +609,14 @@ def main() -> None:
         game_state["minimax_q"]["pi_a"],
         FIGURES_DIR / "fig2_q_matrix_heatmap.png",
     )
-    plot_benchmark_comparison(canonical_summaries, FIGURES_DIR / "fig3_benchmark_comparison.png")
+    sr_means = {k: float(np.mean(v)) for k, v in per_method_sr.items()}
+    sr_stds = {k: float(np.std(v)) for k, v in per_method_sr.items()}
+    plot_benchmark_comparison(
+        canonical_summaries,
+        FIGURES_DIR / "fig3_benchmark_comparison.png",
+        sr_mean_by_method=sr_means,
+        sr_std_by_method=sr_stds,
+    )
     plot_ablation_chart(ablation_rows, FIGURES_DIR / "fig4_ablation_study.png")
     plot_adaptive_attacker_chart(adaptive_sim, FIGURES_DIR / "fig5_adaptive_attacker.png")
     plot_crypto_leakage_chart(

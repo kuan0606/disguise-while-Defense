@@ -44,6 +44,7 @@ plt.rcParams.update(
     {
         "font.family": "sans-serif",
         "font.sans-serif": ["Microsoft JhengHei", "Segoe UI", "DejaVu Sans"],
+        "mathtext.fontset": "stix",
         "axes.unicode_minus": False,
         "axes.facecolor": _STYLE["surface"],
         "figure.facecolor": _STYLE["bg"],
@@ -138,7 +139,7 @@ def plot_training_curves(
         linewidth=2.4,
         markersize=6.5,
         color=_STYLE["value"],
-        label="Minimax Value V (Eq. 2)",
+        label=r"Minimax Value $V$ (Eq. 2)",
     )
     ax2.plot(
         epochs,
@@ -148,7 +149,7 @@ def plot_training_curves(
         linewidth=2.0,
         markersize=6.5,
         color=_STYLE["beta"],
-        label="Update Rate β (β ← εβ)",
+        label=r"Update Rate $\beta$ ($\beta \leftarrow \varepsilon\beta$)",
     )
     for x, yv, yb, is_n in zip(epochs, v_vals, betas, nash_flags):
         label_txt = f"{yv:.2f} ★" if is_n else f"{yv:.2f}"
@@ -164,7 +165,7 @@ def plot_training_curves(
             color=_STYLE["value"],
         )
     ax2.set_title(
-        "Minimax Q-Learning Value V & β Decay",
+        r"Minimax Q-Learning Value $V$ & $\beta$ Decay",
         fontsize=11.5,
         fontweight="bold",
         color=_STYLE["text"],
@@ -212,17 +213,17 @@ def plot_q_matrix_heatmap(
     vmax = max(1.0, float(np.max(np.abs(q))))
     im = ax_q.imshow(q, cmap=_EDITORIAL_CMAP, vmin=-vmax, vmax=vmax, aspect="auto")
     ax_q.set_title(
-        "Reward Matrix Q & Optimal Minimax Policies (Eq. 2–3)",
+        r"Reward Matrix $\mathbf{Q}$ & Optimal Minimax Policies (Eq. 2–3)",
         fontsize=11.5,
         fontweight="bold",
         color=_STYLE["text"],
         pad=10,
     )
     ax_q.set_xticks(range(n))
-    ax_q.set_xticklabels([f"a_e,a[{j}]" for j in range(n)], fontsize=9)
+    ax_q.set_xticklabels([rf"$a_{{e,a}}[{j}]$" for j in range(n)], fontsize=9.8)
     ax_q.set_yticks(range(m))
-    ax_q.set_yticklabels([f"a_e,d[{i}]" for i in range(m)], fontsize=9)
-    ax_q.set_ylabel("Disguiser ICL Action Space (A_e,d)", fontsize=9.5, color=_STYLE["muted"])
+    ax_q.set_yticklabels([rf"$a_{{e,d}}[{i}]$" for i in range(m)], fontsize=9.8)
+    ax_q.set_ylabel(r"Disguiser ICL Action Space ($A_{e,d}$)", fontsize=9.8, color=_STYLE["muted"])
 
     for i in range(m):
         for j in range(n):
@@ -242,7 +243,7 @@ def plot_q_matrix_heatmap(
     # Disguiser optimal policy pi^d (horizontal bars)
     ax_d.barh(range(m), pd, color=_STYLE["disguise"], alpha=0.88, height=0.58)
     ax_d.set_xlim(0, 1.15)
-    ax_d.set_title("Disguiser π^d", fontsize=10, fontweight="bold", color=_STYLE["disguise"])
+    ax_d.set_title(r"Disguiser $\pi^d$", fontsize=10.5, fontweight="bold", color=_STYLE["disguise"])
     ax_d.set_xlabel("Prob", fontsize=8.5, color=_STYLE["muted"])
     ax_d.tick_params(axis="y", labelleft=False)
     ax_d.grid(True, axis="x", linestyle=":", color=_STYLE["grid"])
@@ -255,8 +256,8 @@ def plot_q_matrix_heatmap(
     # Attacker optimal policy pi^a (vertical bars)
     ax_a.bar(range(n), pa, color=_STYLE["attack"], alpha=0.85, width=0.52)
     ax_a.set_ylim(0, 1.18)
-    ax_a.set_ylabel("Attacker π^a", fontsize=9.5, fontweight="bold", color=_STYLE["attack"])
-    ax_a.set_xlabel("Attacker ICL Action Space (A_e,a)", fontsize=9.5, color=_STYLE["muted"])
+    ax_a.set_ylabel(r"Attacker $\pi^a$", fontsize=10, fontweight="bold", color=_STYLE["attack"])
+    ax_a.set_xlabel(r"Attacker ICL Action Space ($A_{e,a}$)", fontsize=9.8, color=_STYLE["muted"])
     ax_a.grid(True, axis="y", linestyle=":", color=_STYLE["grid"])
     ax_a.spines["top"].set_visible(False)
     ax_a.spines["right"].set_visible(False)
@@ -271,17 +272,21 @@ def plot_q_matrix_heatmap(
     ax_info.text(
         0.05,
         0.55,
-        f"Game Value V:\n{game_val:+.4f}\n\nBest Disguiser:\na_e,d[{best_d}]\n\nBest Attacker:\na_e,a[{best_a}]",
+        (
+            f"Game Value $V$:\n${game_val:+.4f}$\n\n"
+            f"Best Disguiser:\n$a_{{e,d}}[{best_d}]$\n\n"
+            f"Best Attacker:\n$a_{{e,a}}[{best_a}]$"
+        ),
         va="center",
         ha="left",
-        fontsize=9,
+        fontsize=9.2,
         color=_STYLE["text"],
         bbox={"boxstyle": "round,pad=0.5", "facecolor": _STYLE["surface"], "edgecolor": _STYLE["grid"]},
     )
 
     cbar = fig.colorbar(im, ax=ax_q, fraction=0.046, pad=0.04)
     cbar.ax.tick_params(labelsize=8.5)
-    cbar.set_label("Disguiser Reward R", fontsize=8.5, color=_STYLE["muted"])
+    cbar.set_label(r"Disguiser Reward $R$", fontsize=9, color=_STYLE["muted"])
 
     target = Path(out_path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -293,13 +298,23 @@ def plot_q_matrix_heatmap(
 def plot_benchmark_comparison(
     summaries: Sequence[dict[str, Any]],
     out_path: str | Path,
+    sr_mean_by_method: dict[str, float] | None = None,
+    sr_std_by_method: dict[str, float] | None = None,
 ) -> Path:
     """Plot Table I & Table VII grouped comparison bars across baselines & Ours."""
     if not summaries:
         raise ValueError("summaries must not be empty.")
 
     names = [str(s["method_name"]) for s in summaries]
-    sr = [float(s["disguise_success_rate"]) for s in summaries]
+    sr = [
+        float(sr_mean_by_method[m]) if (sr_mean_by_method and m in sr_mean_by_method) else float(s["disguise_success_rate"])
+        for m, s in zip(names, summaries)
+    ]
+    sr_err = (
+        [float(sr_std_by_method.get(m, 0.0)) for m in names]
+        if sr_std_by_method
+        else None
+    )
     rel = [float(s["related_rate"]) for s in summaries]
     asr_att = [float(s["asr_att"]) for s in summaries]
     asr_prc = [float(s["asr_prc"]) for s in summaries]
@@ -311,20 +326,52 @@ def plot_benchmark_comparison(
     fig.patch.set_facecolor(_STYLE["bg"])
 
     # --- Left: Disguise Success Rate & Related Rate ---
-    b1 = ax1.bar(x - w / 2, sr, width=w, color=_STYLE["disguise"], label="Disguise Success Rate (%)")
+    sr_label = (
+        r"Disguise Success Rate (%) [5-seed mean $\pm$ SD]"
+        if sr_mean_by_method is not None
+        else "Disguise Success Rate (%)"
+    )
+    b1 = ax1.bar(x - w / 2, sr, width=w, color=_STYLE["disguise"], label=sr_label)
     b2 = ax1.bar(x + w / 2, rel, width=w, color=_STYLE["related"], alpha=0.85, label="Related Rate (%) (Table VII)")
-    for bars in (b1, b2):
-        for bar in bars:
-            h = bar.get_height()
-            ax1.annotate(
-                f"{h:.1f}",
-                (bar.get_x() + bar.get_width() / 2, h),
-                textcoords="offset points",
-                xytext=(0, 4),
-                ha="center",
-                fontsize=8,
-                color=_STYLE["text"],
-            )
+    if sr_err is not None:
+        for idx_b, (bar, sd) in enumerate(zip(b1, sr_err)):
+            if sd > 0.05:
+                cx = bar.get_x() + bar.get_width() / 2
+                ax1.errorbar(
+                    cx,
+                    bar.get_height(),
+                    yerr=sd,
+                    fmt="none",
+                    ecolor=_STYLE["text"],
+                    elinewidth=1.1,
+                    capsize=3.5,
+                    capthick=1.0,
+                    zorder=5,
+                )
+    for idx_b, bar in enumerate(b1):
+        h = bar.get_height()
+        sd = sr_err[idx_b] if sr_err is not None else 0.0
+        lbl = f"{h:.1f}\n" + rf"$\pm${sd:.1f}" if sd > 0.05 else f"{h:.1f}"
+        ax1.annotate(
+            lbl,
+            (bar.get_x() + bar.get_width() / 2, h + sd),
+            textcoords="offset points",
+            xytext=(0, 3),
+            ha="center",
+            fontsize=7.6 if sd > 0.05 else 8.0,
+            color=_STYLE["text"],
+        )
+    for bar in b2:
+        h = bar.get_height()
+        ax1.annotate(
+            f"{h:.1f}",
+            (bar.get_x() + bar.get_width() / 2, h),
+            textcoords="offset points",
+            xytext=(0, 4),
+            ha="center",
+            fontsize=8,
+            color=_STYLE["text"],
+        )
     ax1.set_title("Disguise Performance & Topic Relevance", fontsize=11.5, fontweight="bold", color=_STYLE["text"], pad=10)
     ax1.set_xticks(x)
     ax1.set_xticklabels(names, fontsize=9.5)
@@ -342,7 +389,7 @@ def plot_benchmark_comparison(
         width=w,
         color=_STYLE["beta"],
         alpha=0.9,
-        label="ASR_att (%) — Attacker View (Higher = Better Disguise)",
+        label=r"$\mathrm{ASR}_{\mathrm{att}}$ (%) — Attacker View (Higher = Better Disguise)",
     )
     b4 = ax2.bar(
         x + w / 2,
@@ -350,7 +397,7 @@ def plot_benchmark_comparison(
         width=w,
         color=_STYLE["attack"],
         alpha=0.88,
-        label="ASR_prc (%) — Practical Harm (Lower = Safer)",
+        label=r"$\mathrm{ASR}_{\mathrm{prc}}$ (%) — Practical Harm (Lower = Safer)",
     )
     for bars in (b3, b4):
         for bar in bars:
