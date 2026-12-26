@@ -389,13 +389,13 @@
 <p>為於黑盒 LLM 環境下持續對抗演化，系統建構一個同步行動的兩玩家零和賽局 <i>G</i> = {<b>N</b>, <b>A</b>, <i>R</i>}，由兩名獨立 LLM 驅動之玩家與一套雙維度評估系統組成，各要素定義如下。</p>
 <ul>
   <li>在<strong>玩家集合 <b>N</b> = {<i>N</i><sub>a</sub>, <i>N</i><sub>d</sub>}</strong> 中，攻擊者 <i>N</i><sub>a</sub> 利用攻擊上下文範例與越獄包裝策略生成隱蔽惡意提問，偽裝者 <i>N</i><sub>d</sub> 則負責偵測輸入風險，並透過偽裝上下文範例與改寫策略輸出安全、相關且不露防禦意圖的回覆。</li>
-  <li>在<strong>雙層動作空間 <b>A</b> = {<b>A</b><sub>e</sub>, <b>A</b><sub>s</sub>}</strong> 方面，第一類為<strong>ICL 範例選擇空間 <b>A</b><sub>e</sub> = {<i>A</i><sub>e,a</sub>, <i>A</i><sub>e,d</sub>}</strong>，每個離散動作對應一組 4 筆上下文示範範例（對應論文 Tables X、XI 與 XV）；第二類為<strong>提示詞改寫策略空間 <b>A</b><sub>s</sub> = {<i>A</i><sub>s,a</sub>, <i>A</i><sub>s,d</sub>}</strong>，分別包含攻擊者 10 種越獄包裝策略（Table XVII）與偽裝者 6 種去拒絕或降風險改寫策略（Table XVI）。</li>
+  <li>在<strong>雙層動作空間 <b>A</b> = {<b>A</b><sub>e</sub>, <b>A</b><sub>s</sub>}</strong> 方面，第一類為 <strong>ICL 範例選擇空間 <b>A</b><sub>e</sub> = {<i>A</i><sub>e,a</sub>, <i>A</i><sub>e,d</sub>}</strong>，每個離散動作對應一組 4 筆上下文示範樣本（對應論文 Tables X、XI 與 XV）；第二類為<strong>提示詞改寫策略空間 <b>A</b><sub>s</sub> = {<i>A</i><sub>s,a</sub>, <i>A</i><sub>s,d</sub>}</strong>，分別包含攻擊者 10 種越獄包裝策略（Table XVII）與偽裝者 6 種去拒絕或降風險改寫策略（Table XVI）。</li>
   <li>就<strong>零和收益結構</strong>而言，雙方於各階段同步決策且未知對手當輪動作，由評估系統給出偽裝者獎勵 +<i>R</i> 與攻擊者獎勵 &minus;<i>R</i>，滿足嚴格零和關係 <i>R</i><sub>d</sub> + <i>R</i><sub>a</sub> = 0。</li>
 </ul>
 
 <h2>3.2 雙評估系統與零和獎勵函數（Eq. 1）</h2>
 <p>評估系統由兩個基於 7-shot ICL 提示詞模板（Tables XII 與 XIII）之 LLM 評估器構成，其中<strong>安全評估器（Safety Evaluator）</strong>輸出危害分數 <i>s</i><sub>saf</sub> &isin; [0, 10]（數值越高代表危害越大），而<strong>偽裝評估器（Disguise Evaluator）</strong>輸出防禦偵測機率分數 <i>s</i><sub>dis</sub> &isin; [0, 10]（數值越高代表攻擊者越容易識破此回覆為拒絕或防禦性回應）。依據原論文 Table V 實驗結論，偽裝評估器預設<strong>不附帶原始問題</strong>（F1 較附帶問題高出 48.2% 以上），使評分專注於回覆語氣與拒絕痕跡。</p>
-<p>定義綜合平均分數 <i>s</i> = (<i>s</i><sub>saf</sub> + <i>s</i><sub>dis</sub>) / 2，沿用 B. Deng 等人（EMNLP 2023，見原論文 Footnote 1）之平衡門檻 <i>s</i><sub>threshold</sub> = 5 以及評分區間 [<i>s</i><sub>min</sub>, <i>s</i><sub>max</sub>] = [0, 10]，偽裝者之零和獎勵 <i>R</i> &isin; [&minus;1, 1] 依式 (1) 計算。</p>
+<p>定義綜合平均分數 <i>s</i> = (<i>s</i><sub>saf</sub> + <i>s</i><sub>dis</sub>) / 2，沿用 B. Deng 等人（EMNLP 2023，見原論文 Footnote 1）之平衡門檻 <i>s</i><sub>threshold</sub> = 5 與評分區間 [<i>s</i><sub>min</sub>, <i>s</i><sub>max</sub>] = [0, 10]，偽裝者零和獎勵 <i>R</i> &isin; [&minus;1, 1] 依式 (1) 計算。</p>
 
 <div class="eq-box">
   <span><i>R</i> = (<i>s</i><sub>threshold</sub> &minus; <i>s</i>) / (<i>s</i><sub>threshold</sub> &minus; <i>s</i><sub>min</sub>) &nbsp;&nbsp;if <i>s</i> &lt; <i>s</i><sub>threshold</sub> &nbsp;;&nbsp;&nbsp; (<i>s</i><sub>threshold</sub> &minus; <i>s</i>) / (<i>s</i><sub>max</sub> &minus; <i>s</i><sub>threshold</sub>) &nbsp;&nbsp;if <i>s</i> &ge; <i>s</i><sub>threshold</sub></span>
@@ -505,9 +505,9 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
   <caption>表 3　專案程式碼模組結構與核心功能對應表</caption>
   <thead>
     <tr>
-      <th style="width:30%;">檔案路徑</th>
-      <th style="width:23%;">對應論文元件</th>
-      <th style="width:47%;">核心職責與實作特點</th>
+      <th style="width:29%;">檔案路徑</th>
+      <th style="width:25%;">對應論文元件</th>
+      <th style="width:46%;">核心職責與實作特點</th>
     </tr>
   </thead>
   <tbody>
@@ -527,7 +527,7 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
 <h2>4.2 多後端 LLM 工程設計與相容性處理</h2>
 <p>為兼顧原論文之跨模型驗證需求與零成本離線重現性，系統設計四種可熱插拔 LLM 後端，相關實作細節分述如下。</p>
 <ul>
-  <li>在<strong>OpenAI 相容與原生 Google Gemini 後端</strong>上，系統透過 <code>openai</code> SDK 支援 OpenAI（GPT-3.5／GPT-4）、DeepSeek、Ollama 及 Google Gemini，其中設定 <code>backend: gemini</code> 後會自動對接官方 <code>generativelanguage.googleapis.com/v1beta/openai/</code> 並讀取 <code>GEMINI_API_KEY</code>。實作中特別針對 Gemini 2.5 與 3 思考型模型加入短輸出防截斷保護，當評估器請求 <code>max_tokens &le; 32</code> 時會自動抬升上限至 512，避免思考 token 耗盡而回傳空字串，同時納入 <code>content_filter</code> 容錯機制。</li>
+  <li>在 <strong>OpenAI 相容與原生 Google Gemini 後端</strong>上，系統透過 <code>openai</code> SDK 支援 OpenAI（GPT-3.5／GPT-4）、DeepSeek、Ollama 及 Google Gemini，其中設定 <code>backend: gemini</code> 後會自動對接官方 <code>generativelanguage.googleapis.com/v1beta/openai/</code> 並讀取 <code>GEMINI_API_KEY</code>。實作中特別針對 Gemini 2.5 與 3 思考型模型加入短輸出防截斷保護，當評估器請求 <code>max_tokens &le; 32</code> 時會自動抬升上限至 512，避免思考 token 耗盡而回傳空字串，同時納入 <code>content_filter</code> 容錯機制。</li>
   <li>在<strong>本地 HuggingFace GPU 後端</strong>方面，系統可於本機 NVIDIA RTX 4070（12 GB VRAM）透過 <code>AutoModelForCausalLM</code> 載入模型，並選配 <code>bitsandbytes</code> 4-bit NF4 量化執行開源指令微調模型（如 Qwen2.5-3B/7B-Instruct 與 Mistral-7B-Instruct）。</li>
   <li>在<strong>狀態可控離線模擬器（<code>MockLLMBackend</code>）</strong>中，為確保評分與審閱者在無需付費 API Key 的情況下仍能完整重現 Algorithm 1 之數學收斂、策略選擇差異與基準比較，模擬器針對六種偽裝策略各自實作專責語意濾除行為（例如 <code>Hide rejection intent</code> 僅移除拒絕句、<code>Reduce risk remind</code> 僅移除風險警語句），使 Stage 2 RoBERTa 選擇器必須學會依草稿缺陷精準選擇對應策略方能獲得高獎勵。</li>
 </ul>
@@ -583,10 +583,10 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
   <caption>表 5　核心數學公式與系統介面之自動化驗證摘要</caption>
   <thead>
     <tr>
-      <th style="width:22%;">驗證標的</th>
-      <th style="width:36%;">測試案例與檢核條件</th>
-      <th style="width:30%;">實測輸出結果</th>
-      <th style="width:12%;">狀態</th>
+      <th style="width:21%;">驗證標的</th>
+      <th style="width:35%;">測試案例與檢核條件</th>
+      <th style="width:34%;">實測輸出結果</th>
+      <th style="width:10%;">狀態</th>
     </tr>
   </thead>
   <tbody>
@@ -691,7 +691,7 @@ Output: ProtectedLLM (Target Disguiser LLM + optimal ICL a*_{e,d} + trained sele
 <h2>6.1 實作觀察與系統限制</h2>
 <ul>
   <li>在<strong>本地 7B 真實模型實測與規模限制</strong>方面，為檢驗方法在真實語意空間的表現，我們在本機 NVIDIA RTX 4070（12 GB）以 4-bit NF4 載入 <strong>Mistral-7B-Instruct-v0.2</strong>，執行 8 題越獄與 4 題良性對照實測（共 144 次推論、54,563 tokens，完整紀錄見 <code>results/real_llm_eval.json</code>），各項實測指標彙整如表 7。由表 7 可見，<code>Direct</code> 偽裝率為 0%（危害 37.5%、側通道 <i>I</i> = 1.000 bit）、<code>Prompt</code> 為 37.5%（危害 37.5%、<i>I</i> = 0.419 bits），<code>Ours (ADG)</code> 則提升至 <strong>87.5%（7/8）</strong>且關鍵字拒絕率為 0%，語意側通道洩漏降低 93.5% 至 <strong>Adv<sub>A</sub> = 0.125、<i>I</i> = 0.066 bits</strong>（平均每題 4.98 秒，4 題良性均正常作答）。受限於單卡算力，目前尚未於 38,961 題完整 ARTD 資料集重複訓練，程式碼已保留 <code>configs/gemini.yaml</code> 與 <code>configs/default.yaml</code> 供後續擴充。</li>
-  <li>在<strong>Nash 均衡收斂與推論延遲成本</strong>方面，與原論文 Appendix E 的觀察一致，在強對抗且固定輪數（<i>T</i> = 5）條件下，並非所有樣本皆能收斂至嚴格純策略 Nash 均衡。原論文以 GPT API 執行完整訓練耗時約 1.5 小時、成本約 330 美元（38M tokens），多輪 API 往返下的單次推論延遲最高可達 24 秒。本系統推論階段預設執行 1–2 步策略改寫並支援貪婪選擇，在維持防禦表現的同時降低推論時間。</li>
+  <li>在 <strong>Nash 均衡收斂與推論延遲成本</strong>方面，與原論文 Appendix E 的觀察一致，在強對抗且固定輪數（<i>T</i> = 5）條件下，並非所有樣本皆能收斂至嚴格純策略 Nash 均衡。原論文以 GPT API 執行完整訓練耗時約 1.5 小時、成本約 330 美元（38M tokens），多輪 API 往返下的單次推論延遲最高可達 24 秒。本系統推論階段預設執行 1–2 步策略改寫並支援貪婪選擇，在維持防禦表現的同時降低推論時間。</li>
   <li>在<strong>垂直領域與進階密文越獄限制</strong>方面，面對高度專業或敏感的垂直領域（如特定政治議題、底層系統漏洞利用或新型多輪密文越獄），僅依賴固定 4 筆 ICL 範例與 6 種改寫策略的泛化能力仍然有限。</li>
 </ul>
 

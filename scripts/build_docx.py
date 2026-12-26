@@ -408,6 +408,28 @@ def _style_body_p(
 
 
 def _configure_styles(doc: Document) -> None:
+    # Override Word docDefaults so no invisible Calibri fallback ever leaks into styles/PDF
+    styles_el = doc.styles.element
+    doc_defs = styles_el.find(qn("w:docDefaults"))
+    if doc_defs is not None:
+        rpr_def = doc_defs.find(qn("w:rPrDefault"))
+        if rpr_def is not None:
+            rpr = rpr_def.find(qn("w:rPr"))
+            if rpr is None:
+                rpr = OxmlElement("w:rPr")
+                rpr_def.insert(0, rpr)
+            rf = rpr.find(qn("w:rFonts"))
+            if rf is None:
+                rf = OxmlElement("w:rFonts")
+                rpr.insert(0, rf)
+            for attr in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
+                if qn(f"w:{attr}") in rf.attrib:
+                    del rf.attrib[qn(f"w:{attr}")]
+            rf.set(qn("w:ascii"), FONT_BODY_LATIN)
+            rf.set(qn("w:hAnsi"), FONT_BODY_LATIN)
+            rf.set(qn("w:eastAsia"), FONT_BODY_EA)
+            rf.set(qn("w:cs"), FONT_BODY_LATIN)
+
     normal = doc.styles["Normal"]
     normal.font.name = FONT_BODY_LATIN
     normal.font.size = Pt(12)
@@ -822,6 +844,9 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
         if col_widths_mm is None and max_cols == 9:
             col_widths_mm = [27.0, 23.0, 19.0, 19.0, 20.0, 18.0, 17.0, 21.0, 21.0]
 
+    table_classes = set(table_tag.get("class") or [])
+    keep_all_rows = "keep-together" in table_classes
+
     for r_idx, (tr, is_header_row) in enumerate(rows_html):
         row = tbl.rows[r_idx]
         _set_row_cant_split(row)
@@ -843,7 +868,8 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
                 _set_cell_width_mm(w_cell, w_mm)
 
             w_cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            _set_cell_margins(w_cell, top=32, bottom=32, left=60, right=60)
+            pad_v = 26 if keep_all_rows else 32
+            _set_cell_margins(w_cell, top=pad_v, bottom=pad_v, left=60, right=60)
 
             classes = set(cell_tag.get("class") or [])
             is_th = cell_tag.name.lower() == "th" or is_header_row
@@ -861,7 +887,7 @@ def _add_html_table(doc: Document, table_tag: Tag, is_meta: bool = False) -> Non
             _enable_cjk_typography(p)
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(0)
-            if is_header_row or is_th:
+            if is_header_row or is_th or (keep_all_rows and r_idx < num_rows - 1):
                 p.paragraph_format.keep_with_next = True
 
             font_sz = 8.3 if max_cols >= 7 else (8.6 if is_meta else 8.8)
