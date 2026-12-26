@@ -379,11 +379,23 @@ def _render_inline(
         )
 
 
+def _set_first_line_chars(p: Any, chars: float = 2.0, pt_per_char: float = 12.0) -> None:
+    """Set native Word East Asian first-line indent (e.g. 2.0 chars -> firstLineChars=200, 24pt)."""
+    pPr = p._p.get_or_add_pPr()
+    ind = pPr.find(qn("w:ind"))
+    if ind is None:
+        ind = OxmlElement("w:ind")
+        pPr.append(ind)
+    ind.set(qn("w:firstLine"), str(int(round(chars * pt_per_char * 20))))
+    ind.set(qn("w:firstLineChars"), str(int(round(chars * 100))))
+
+
 def _style_body_p(
     p: Any,
     space_after: float = 2.0,
     space_before: float = 0.0,
     line_spacing_pt: float = 14.9,
+    indent_chars: float = 0.0,
 ) -> None:
     _enable_cjk_typography(p)
     pf = p.paragraph_format
@@ -391,6 +403,8 @@ def _style_body_p(
     pf.space_after = Pt(space_after)
     pf.line_spacing = Pt(line_spacing_pt)
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    if indent_chars > 0:
+        _set_first_line_chars(p, chars=indent_chars, pt_per_char=12.0)
 
 
 def _configure_styles(doc: Document) -> None:
@@ -1114,10 +1128,10 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
             m_fs = re.search(r"font-size\s*:\s*([0-9.]+)pt", style_str)
             if m_fs:
                 fs = float(m_fs.group(1))
-                _style_body_p(p, space_after=2.0, line_spacing_pt=fs + 2.4)
+                _style_body_p(p, space_after=2.0, line_spacing_pt=fs + 2.4, indent_chars=0.0)
                 _render_inline(p, child, size_pt=fs, color=RGB_MUTED)
             else:
-                _style_body_p(p, space_after=2.0, line_spacing_pt=14.9)
+                _style_body_p(p, space_after=2.0, line_spacing_pt=14.9, indent_chars=2.0)
                 _render_inline(p, child, size_pt=12.0)
             continue
 
@@ -1163,9 +1177,10 @@ def build_docx(html_path: Path = REPORT_HTML, out_path: Path = REPORT_DOCX) -> P
             else:
                 for idx, li in enumerate(items, start=1):
                     p = doc.add_paragraph()
-                    p.paragraph_format.left_indent = Cm(0.52)
-                    p.paragraph_format.first_line_indent = Cm(-0.32)
-                    _style_body_p(p, space_after=1.8, line_spacing_pt=14.9)
+                    # Align bullet/number marker cleanly at 2 Chinese characters (0.85 cm) with hanging indent
+                    p.paragraph_format.left_indent = Cm(1.27)
+                    p.paragraph_format.first_line_indent = Cm(-0.42)
+                    _style_body_p(p, space_after=1.8, line_spacing_pt=14.9, indent_chars=0.0)
                     marker = f"{idx}. " if tag_name == "ol" else "• "
                     mr = p.add_run(marker)
                     mr.font.size = Pt(12.0)
