@@ -1,6 +1,0 @@
-{
-  "role": "attacker",
-  "num_strategies": 10,
-  "is_tiny_local": true,
-  "max_length": 128
-}

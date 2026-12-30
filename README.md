@@ -6,9 +6,9 @@
 |---|---|
 | **作者／學號／系級** | 邱冠穎 / P1569852 / 資訊博一 |
 | **GitHub Repository** | https://github.com/kuan0606/disguise-while-Defense |
-| **10 頁技術報告（PDF / Word）** | [report/Technical_Report.pdf](report/Technical_Report.pdf) · [report/Technical_Report.docx](report/Technical_Report.docx) |
-| **5 分鐘展示簡報與講稿** | [presentation/slides.pdf](presentation/slides.pdf) · [presentation/narration_script.md](presentation/narration_script.md) |
-| **5 分鐘成果展示影片** | [presentation/demo_video_1080p.mp4](presentation/demo_video_1080p.mp4)（1080p、含實機操作錄影、繁中旁白與內嵌字幕；外掛字幕：[demo_video_1080p.srt](presentation/demo_video_1080p.srt)） |
+| **10 頁技術報告（PDF）** | [report/Technical_Report.pdf](report/Technical_Report.pdf) |
+| **5 分鐘展示簡報（PDF）** | [presentation/slides.pdf](presentation/slides.pdf) |
+| **5 分鐘成果展示影片** | [presentation/demo_video_1080p.mp4](presentation/demo_video_1080p.mp4)（1080p、4 分 55 秒、含實機操作錄影、繁中旁白與內嵌字幕） |
 | **互動式視覺化報表** | [outputs/mock_demo/dashboard.html](outputs/mock_demo/dashboard.html) |
 
 ---

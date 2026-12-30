@@ -22,16 +22,26 @@ __pycache__/
 Disguise_While_Defense_Avoid_Refusal_Responses_in_LLMs_Defense_via_a_Multi-Agent_AttackerDisguiser_Game.pdf
 
 # Large binary weights / temporary media intermediates
-# (Keep the tiny 830 KB mock_demo tiny_roberta weights so `serve --checkpoint-dir outputs/mock_demo` works out of the box)
+# (Keep only the 830 KB mock_demo disguiser_selector weights so `defend` and `serve` work out of the box)
 outputs/*/disguiser_selector/*.safetensors
-outputs/*/attacker_selector/*.safetensors
 !outputs/mock_demo/disguiser_selector/model.safetensors
-!outputs/mock_demo/attacker_selector/model.safetensors
+outputs/*/attacker_selector/
+outputs/*/figures/
 outputs/*/disguiser_selector/*.bin
-outputs/*/attacker_selector/*.bin
 presentation/tmp_media/
 *.wav
 *.mp3
+
+# Local authoring/build intermediates & final submission bundles (kept locally only)
+scripts/build_docx.py
+scripts/build_media.py
+report/Technical_Report.html
+report/Technical_Report.docx
+presentation/slides.html
+presentation/narration_script.md
+presentation/demo_video_1080p.srt
+submission_*/
+submission_*.zip
 
 # OS / IDE artifacts
 .DS_Store
